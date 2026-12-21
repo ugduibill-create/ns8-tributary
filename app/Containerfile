@@ -5,8 +5,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && npm install -g pnpm@9.15.9
 WORKDIR /app
 RUN git init -q . && git fetch -q --depth 1 "${UPSTREAM_REPO}" "${UPSTREAM_REF}" && git checkout -q FETCH_HEAD
-COPY ns8.patch /tmp/ns8.patch
-RUN git apply /tmp/ns8.patch
+COPY ns8.patch audio-only.patch /tmp/
+RUN git apply /tmp/ns8.patch /tmp/audio-only.patch
 RUN pnpm install --frozen-lockfile --filter @tributary/server... --filter @tributary/web... \
     && pnpm build \
     && CI=true pnpm install --frozen-lockfile --prod --filter @tributary/server... && rm -rf .git

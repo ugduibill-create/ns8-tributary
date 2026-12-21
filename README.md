@@ -18,6 +18,12 @@ the following ones only if `allow_registration` is true.
 `ice_servers` (optional): JSON array with STUN/TURN servers. Without TURN, guests behind
 strict NATs may not join the live call.
 
+## Audio-only recording
+
+The lobby has an extra option, **Record audio only (keep video for the call)**: guests still see
+each other through the webcam, but only the microphone is recorded and uploaded (no video files).
+This is a patch on top of upstream (`app/audio-only.patch`).
+
 ## Limitations
 
 - Transcription is not available (whisper.cpp is not in the image).
