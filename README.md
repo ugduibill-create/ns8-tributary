@@ -6,7 +6,11 @@ built from the [sergio-fry fork](https://github.com/sergio-fry/tributary) at `0f
 
 ## Install
 
-    add-module ghcr.io/ugduibill-create/tributary:latest 1
+    add-module ghcr.io/ugduibill-create/tributary:0.3.0 1
+
+Update an existing instance to a new version:
+
+    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.3.0","instances":["tributary1"]}'
 
 ## Configure
 
@@ -26,7 +30,7 @@ This is a patch on top of upstream (`app/audio-only.patch`).
 
 ## Limitations
 
-- Transcription is not available (whisper.cpp is not in the image).
+- Transcription is disabled (whisper.cpp is not in the image, and its model download could stall the job queue).
 - Recordings live in the `tributary-data` volume and are included in backups.
 
 ## Uninstall

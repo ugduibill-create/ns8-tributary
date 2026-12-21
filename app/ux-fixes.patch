@@ -1,0 +1,151 @@
+diff --git a/server/src/jobs/pipeline.ts b/server/src/jobs/pipeline.ts
+index b1ae0fb..d25eaa3 100644
+--- a/server/src/jobs/pipeline.ts
++++ b/server/src/jobs/pipeline.ts
+@@ -511,10 +511,15 @@ export function recoverInterruptedJobs(): void {
+     .all() as { id: string }[];
+   for (const { id } of stuckExports) queueExportById(id);
+ 
++  // Transcription is disabled here: park leftovers instead of re-queueing them
++  // (a hung model download would occupy the job queue forever).
+   const stuckTranscripts = db
+     .prepare("SELECT id FROM transcripts WHERE status IN ('queued', 'processing')")
+     .all() as { id: string }[];
+-  for (const { id } of stuckTranscripts) enqueue(() => transcribeRecording(id));
++  db.prepare(
++    "UPDATE transcripts SET status = 'failed', error = 'Transcription is not available' WHERE status IN ('queued', 'processing')"
++  ).run();
++  void transcribeRecording;
+ 
+   // Re-settle recording statuses in case a crash ate the final check.
+   const openRecordings = db
+diff --git a/server/src/routes/media.ts b/server/src/routes/media.ts
+index baedd57..e4478ff 100644
+--- a/server/src/routes/media.ts
++++ b/server/src/routes/media.ts
+@@ -419,8 +419,10 @@ export function registerMediaRoutes(app: FastifyInstance): void {
+     const { recordingId } = req.params as { recordingId: string };
+     const recording = recordingOwnedByUser(recordingId, user.id);
+     if (!recording) return reply.code(404).send({ error: "Recording not found" });
+-    const transcript = queueTranscription(recordingId, recording.session_id);
+-    return { transcript };
++    // Transcription needs whisper.cpp plus a model download that can hang the
++    // job queue: it is not available in this installation.
++    void queueTranscription;
++    return reply.code(409).send({ error: "Transcription is not available in this installation" });
+   });
+ 
+   app.get("/api/recordings/:recordingId/transcript", async (req, reply) => {
+diff --git a/server/src/routes/sessions.ts b/server/src/routes/sessions.ts
+index 0ad6608..842e13a 100644
+--- a/server/src/routes/sessions.ts
++++ b/server/src/routes/sessions.ts
+@@ -222,9 +222,8 @@ export function registerSessionRoutes(app: FastifyInstance): void {
+     const { sessionId } = req.params as { sessionId: string };
+     const session = sessionOwnedByUser(sessionId, user.id);
+     if (!session) return reply.code(404).send({ error: "Session not found" });
+-    if (session.status === "live" || session.status === "recording") {
+-      return reply.code(409).send({ error: "End the session before deleting it" });
+-    }
++    // An active session is ended implicitly: stop any running recording, then delete.
++    stopRecording(sessionId);
+     // Collect media references before the row (and its cascades) disappear.
+     const tracks = db
+       .prepare("SELECT id FROM tracks WHERE session_id = ?")
+diff --git a/web/src/pages/SessionDetailPage.tsx b/web/src/pages/SessionDetailPage.tsx
+index dad7845..363f0c9 100644
+--- a/web/src/pages/SessionDetailPage.tsx
++++ b/web/src/pages/SessionDetailPage.tsx
+@@ -330,7 +330,13 @@ export function SessionDetailPage() {
+                     <tr key={track.id} className="border-b border-edge/50">
+                       <td className="px-3 py-2 pr-4">{track.participant_name}</td>
+                       <td className="py-2 pr-4 text-gray-400">
+-                        {track.type === "pcm" ? "audio (48kHz WAV)" : track.type}
++                        {track.type === "pcm"
++                          ? "audio — studio quality (48 kHz WAV)"
++                          : track.type === "camera"
++                            ? track.width
++                              ? "camera (video)"
++                              : "audio — compressed (backup)"
++                            : track.type}
+                         {track.width ? ` · ${track.width}×${track.height}` : ""}
+                       </td>
+                       <td className="py-2 pr-4">
+@@ -354,8 +360,25 @@ export function SessionDetailPage() {
+                             {track.width !== null && (
+                               <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=mp4`}>MP4</a>
+                             )}
+-                            <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=wav`}>WAV</a>
+-                            <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=raw`}>Raw</a>
++                            {!(
++                              track.type === "camera" &&
++                              recTracks.some(
++                                (t) =>
++                                  t.type === "pcm" &&
++                                  t.status === "ready" &&
++                                  t.participant_id === track.participant_id &&
++                                  t.recording_id === track.recording_id
++                              )
++                            ) && (
++                              <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=wav`}>WAV</a>
++                            )}
++                            <a
++                              className="text-accent-2 hover:underline"
++                              title="The file exactly as uploaded by the browser, no conversion"
++                              href={`/api/tracks/${track.id}/download?kind=raw`}
++                            >
++                              Original
++                            </a>
+                             {track.enhanced ? (
+                               <a className="text-emerald-300 hover:underline" href={`/api/tracks/${track.id}/download?kind=enhanced`}>
+                                 Enhanced
+@@ -364,13 +387,13 @@ export function SessionDetailPage() {
+                               track.type !== "screen" && (
+                                 <button
+                                   className="text-accent-2 hover:underline"
+-                                  title="Noise reduction + loudness normalization; mixes prefer it automatically"
++                                  title="Optional: reduces noise and evens out the volume (-16 LUFS), creating an extra Enhanced WAV. The original is kept; mixes use the enhanced one."
+                                   onClick={async () => {
+                                     await api(`/api/tracks/${track.id}/enhance`, { body: {} });
+                                     await load();
+                                   }}
+                                 >
+-                                  Enhance
++                                  Enhance audio
+                                 </button>
+                               )
+                             )}
+@@ -382,7 +405,7 @@ export function SessionDetailPage() {
+                               title="Original recording as uploaded — downloadable before processing finishes (partial while upload is in progress)"
+                               href={`/api/tracks/${track.id}/download?kind=raw`}
+                             >
+-                              Raw
++                              Original
+                             </a>
+                             {track.status === "failed" && (
+                               <button onClick={() => void reprocess(track.id)} className="text-accent-2 hover:underline">
+@@ -423,24 +446,6 @@ export function SessionDetailPage() {
+               >
+                 Create mixed audio
+               </Button>
+-              <Button
+-                variant="ghost"
+-                disabled={readyTracks.length === 0 || ["queued", "processing"].includes(transcript?.status ?? "")}
+-                onClick={async () => {
+-                  await api(`/api/recordings/${recording.id}/transcribe`, { body: {} });
+-                  await load();
+-                }}
+-              >
+-                {transcript ? "Re-transcribe" : "Transcribe"}
+-              </Button>
+-              {transcript && (
+-                <span className="flex items-center gap-2">
+-                  <Badge tone={statusTone(transcript.status)}>transcript: {transcript.status}</Badge>
+-                  {transcript.status === "failed" && transcript.error && (
+-                    <span className="text-xs text-rec" title={transcript.error}>error</span>
+-                  )}
+-                </span>
+-              )}
+               {readyTracks.length > 0 && (
+                 <>
+                   <Link to={`/recordings/${recording.id}/edit`}>
