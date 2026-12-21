@@ -20,7 +20,7 @@ corepack_version=0.37.0
 
 # Build the application image (upstream Tributary + NS8 patch)
 app_image="${repobase}/tributary-app:${IMAGETAG:-latest}"
-buildah build --layers -f app/Containerfile -t "${app_image}" app
+buildah build --layers -f app/Containerfile -t "${repobase}/tributary-app" app
 images+=("${repobase}/tributary-app")
 
 # Create a new empty container image
