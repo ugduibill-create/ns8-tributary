@@ -1,0 +1,6 @@
+#!/bin/bash
+# Consistent SQLite snapshot: the live database is excluded from the backup
+set -e
+exec 1>&2
+podman exec -w /app/server tributary node -e \
+    "const D=require('better-sqlite3');new D('/data/tributary.db').backup('/data/backup.db').catch(e=>{console.error(e);process.exit(1)})"

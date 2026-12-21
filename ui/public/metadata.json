@@ -1,0 +1,22 @@
+{
+    "name": "tributary",
+    "description": {
+        "en": "Self-hosted podcast recording studio with separate tracks",
+        "it": "Studio di registrazione podcast self-hosted con tracce separate"
+    },
+    "categories": [
+        "collaboration"
+    ],
+    "authors": [
+        {
+            "name": "Diego",
+            "email": "ugduibill@gmail.com"
+        }
+    ],
+    "docs": {
+        "documentation_url": "https://github.com/ugduibill-create/ns8-tributary",
+        "bug_url": "https://github.com/ugduibill-create/ns8-tributary/issues",
+        "code_url": "https://github.com/ugduibill-create/ns8-tributary"
+    },
+    "source": "ghcr.io/ugduibill-create/tributary"
+}

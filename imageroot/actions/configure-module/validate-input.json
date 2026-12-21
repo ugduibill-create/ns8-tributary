@@ -1,0 +1,13 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "configure-module input",
+    "$id": "http://schema.nethserver.org/tributary/configure-module-input.json",
+    "type": "object",
+    "required": ["host", "lets_encrypt", "allow_registration"],
+    "properties": {
+        "host": {"type": "string", "format": "hostname", "minLength": 1},
+        "lets_encrypt": {"type": "boolean"},
+        "allow_registration": {"type": "boolean"},
+        "ice_servers": {"type": "string"}
+    }
+}

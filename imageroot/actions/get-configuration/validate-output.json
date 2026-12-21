@@ -1,0 +1,7 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "get-configuration output",
+    "$id": "http://schema.nethserver.org/tributary/get-configuration-output.json",
+    "type": "object",
+    "required": ["host", "lets_encrypt", "allow_registration", "ice_servers"]
+}

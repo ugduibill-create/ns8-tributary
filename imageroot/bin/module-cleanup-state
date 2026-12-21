@@ -1,0 +1,2 @@
+#!/bin/bash
+podman exec tributary rm -f /data/backup.db

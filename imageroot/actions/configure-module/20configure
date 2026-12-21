@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import sys
+
+import agent
+
+request = json.load(sys.stdin)
+ice = request.get('ice_servers', '').strip()
+
+if ice:
+    try:
+        parsed = json.loads(ice)
+        assert isinstance(parsed, list)
+    except (ValueError, AssertionError):
+        agent.set_status('validation-failed')
+        json.dump([{'field': 'ice_servers', 'parameter': 'ice_servers', 'value': ice, 'error': 'invalid_ice_servers'}], fp=sys.stdout)
+        sys.exit(3)
+    ice = json.dumps(parsed)  # podman --env-file wants a single line
+
+agent.set_env('TRAEFIK_HOST', request['host'])
+agent.set_env('TRAEFIK_LETS_ENCRYPT', str(request['lets_encrypt']))
+agent.set_env('ALLOW_REGISTRATION', str(request['allow_registration']))
+
+# ICE_SERVERS may contain TURN credentials: keep it out of Redis
+os.umask(0o077)
+with agent.safe_open('tributary.env') as f:
+    print(f"TRIBUTARY_ALLOW_REGISTRATION={str(request['allow_registration']).lower()}", file=f)
+    if ice:
+        print(f"ICE_SERVERS={ice}", file=f)
+
+# Browsers allow camera and microphone only over HTTPS
+agent.set_route({
+    'instance': os.environ['MODULE_ID'],
+    'url': 'http://127.0.0.1:' + os.environ['TCP_PORT'],
+    'host': request['host'],
+    'http2https': True,
+    'lets_encrypt': request['lets_encrypt'],
+})

@@ -1,0 +1,22 @@
+FROM docker.io/library/node:22-bookworm-slim AS build
+ARG UPSTREAM_REPO=https://github.com/sergio-fry/tributary.git
+ARG UPSTREAM_REF=0fab9fec8f64dee7cc88391d0ec3ab2ece06f3b1
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3 make g++ \
+    && npm install -g pnpm@9.15.9
+WORKDIR /app
+RUN git init -q . && git fetch -q --depth 1 "${UPSTREAM_REPO}" "${UPSTREAM_REF}" && git checkout -q FETCH_HEAD
+COPY ns8.patch /tmp/ns8.patch
+RUN git apply /tmp/ns8.patch
+RUN pnpm install --frozen-lockfile --filter @tributary/server... --filter @tributary/web... \
+    && pnpm build \
+    && CI=true pnpm install --frozen-lockfile --prod --filter @tributary/server... && rm -rf .git
+
+FROM docker.io/library/node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
+COPY --from=build /app /app
+ENV NODE_ENV=production PORT=4100 TRIBUTARY_DATA_DIR=/data
+USER node
+WORKDIR /app
+EXPOSE 4100
+CMD ["node", "server/dist/index.js"]

@@ -1,0 +1,27 @@
+[Unit]
+Description=Tributary recording studio
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/tributary.pid %t/tributary.ctr-id
+ExecStart=/usr/bin/podman run \
+    --detach \
+    --conmon-pidfile=%t/tributary.pid \
+    --cidfile=%t/tributary.ctr-id \
+    --cgroups=no-conmon \
+    --replace --name=%N \
+    --publish=127.0.0.1:${TCP_PORT}:4100 \
+    --env-file=%S/state/tributary.env \
+    --volume=tributary-data:/data:Z \
+    ${TRIBUTARY_APP_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/tributary.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/tributary.ctr-id
+PIDFile=%t/tributary.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

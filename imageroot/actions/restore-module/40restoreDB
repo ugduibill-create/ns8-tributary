@@ -1,0 +1,5 @@
+#!/bin/bash
+set -e
+exec 1>&2
+podman run --rm --volume=tributary-data:/data:z "${TRIBUTARY_APP_IMAGE}" \
+    sh -c 'if [ -f /data/backup.db ]; then rm -f /data/tributary.db*; mv /data/backup.db /data/tributary.db; fi'

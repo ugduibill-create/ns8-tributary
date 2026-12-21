@@ -1,0 +1,30 @@
+diff --git a/server/src/index.ts b/server/src/index.ts
+index 8a11e26..621d29b 100644
+--- a/server/src/index.ts
++++ b/server/src/index.ts
+@@ -23,6 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ const PORT = Number(process.env.PORT ?? 4100);
+ 
+ const app = Fastify({
++  trustProxy: true, // behind Traefik: rate limit on the real client IP
+   logger: { level: process.env.LOG_LEVEL ?? "info" },
+   bodyLimit: 64 * 1024 * 1024, // MediaRecorder chunks can be several MB
+ });
+diff --git a/server/src/routes/auth.ts b/server/src/routes/auth.ts
+index 8476d67..3ee72d0 100644
+--- a/server/src/routes/auth.ts
++++ b/server/src/routes/auth.ts
+@@ -40,6 +40,13 @@ function rateLimited(ip: string, max = 10): boolean {
+ export function registerAuthRoutes(app: FastifyInstance): void {
+   app.post("/api/auth/register", async (req, reply) => {
+     if (rateLimited(req.ip)) return reply.code(429).send({ error: "Too many attempts — try again in a minute" });
++    // The first account can always be created; further sign-ups are opt-in.
++    if (
++      process.env.TRIBUTARY_ALLOW_REGISTRATION === "false" &&
++      db.prepare("SELECT 1 FROM users LIMIT 1").get()
++    ) {
++      return reply.code(403).send({ error: "Registration is disabled" });
++    }
+     const parsed = registerSchema.safeParse(req.body);
+     if (!parsed.success) {
+       return reply.code(400).send({ error: "Invalid email, name, or password (min 8 chars)" });

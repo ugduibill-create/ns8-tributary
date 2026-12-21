@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+
+import agent
+import agent.tasks
+
+# restore-module stdin was consumed by earlier steps: read the values saved by 06copyenv
+if os.getenv('TRAEFIK_HOST'):
+    ice = agent.read_envfile('tributary.env').get('ICE_SERVERS', '')
+    ret = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='configure-module', data={
+        'host': os.environ['TRAEFIK_HOST'],
+        'lets_encrypt': False,
+        'allow_registration': os.getenv('ALLOW_REGISTRATION') == 'True',
+        'ice_servers': ice,
+    })
+    agent.assert_exp(ret['exit_code'] == 0, 'configure-module failed')
