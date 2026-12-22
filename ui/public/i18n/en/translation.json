@@ -30,6 +30,8 @@
         "ice_servers": "ICE servers (optional, JSON)",
         "ice_servers_help": "STUN/TURN list for guests behind strict NATs",
         "invalid_ice_servers": "Enter a valid JSON array",
+        "storage_limit_gb": "Recordings space limit (GB, 0 = no limit)",
+        "storage_limit_gb_help": "Soft limit shown in the storage bar of the studio page. It never blocks recording.",
         "enabled": "Enabled",
         "disabled": "Disabled"
     },

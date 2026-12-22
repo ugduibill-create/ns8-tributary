@@ -1,3 +1,23 @@
+diff --git a/server/src/index.ts b/server/src/index.ts
+index 621d29b..0047b3e 100644
+--- a/server/src/index.ts
++++ b/server/src/index.ts
+@@ -14,6 +14,7 @@ import { registerTrackRoutes } from "./routes/tracks.js";
+ import { registerMediaRoutes } from "./routes/media.js";
+ import { registerWsRoutes } from "./routes/ws.js";
+ import { registerWatchRoutes } from "./routes/watch.js";
++import { registerStorageRoutes } from "./routes/storage.js";
+ import { recoverInterruptedJobs } from "./jobs/pipeline.js";
+ import { sweepOrphanFiles } from "./lib/cleanup.js";
+ import { livekitConfig, mintLivekitToken } from "./lib/livekit.js";
+@@ -49,6 +50,7 @@ registerTrackRoutes(app);
+ registerMediaRoutes(app);
+ registerWsRoutes(app);
+ registerWatchRoutes(app);
++registerStorageRoutes(app);
+ 
+ app.get("/api/health", async () => ({ ok: true, name: "tributary", now: Date.now() }));
+ 
 diff --git a/server/src/jobs/pipeline.ts b/server/src/jobs/pipeline.ts
 index b1ae0fb..d25eaa3 100644
 --- a/server/src/jobs/pipeline.ts
@@ -52,8 +72,146 @@ index 0ad6608..842e13a 100644
      // Collect media references before the row (and its cascades) disappear.
      const tracks = db
        .prepare("SELECT id FROM tracks WHERE session_id = ?")
+diff --git a/server/src/routes/storage.ts b/server/src/routes/storage.ts
+new file mode 100644
+index 0000000..0483f69
+--- /dev/null
++++ b/server/src/routes/storage.ts
+@@ -0,0 +1,60 @@
++import type { FastifyInstance } from "fastify";
++import fs from "node:fs";
++import path from "node:path";
++import { requireUser } from "../lib/auth.js";
++import { DATA_DIR } from "../lib/storage.js";
++
++/** Soft limit for the recordings, in GB. 0 disables the limit. */
++function limitBytes(): number {
++  const gb = Number(process.env.TRIBUTARY_STORAGE_LIMIT_GB ?? "10");
++  return Number.isFinite(gb) && gb > 0 ? Math.round(gb * 1024 ** 3) : 0;
++}
++
++async function dirSize(dir: string): Promise<number> {
++  let total = 0;
++  let entries: fs.Dirent[];
++  try {
++    entries = await fs.promises.readdir(dir, { withFileTypes: true });
++  } catch {
++    return 0;
++  }
++  for (const entry of entries) {
++    const full = path.join(dir, entry.name);
++    if (entry.isDirectory()) total += await dirSize(full);
++    else if (entry.isFile()) {
++      try {
++        total += (await fs.promises.stat(full)).size;
++      } catch {
++        // file removed while scanning
++      }
++    }
++  }
++  return total;
++}
++
++let cache: { at: number; used: number } | null = null;
++
++async function recordingsSize(): Promise<number> {
++  if (cache && Date.now() - cache.at < 15_000) return cache.used;
++  const parts = await Promise.all(
++    ["chunks", "media", "exports"].map((d) => dirSize(path.join(DATA_DIR, d)))
++  );
++  const used = parts.reduce((a, b) => a + b, 0);
++  cache = { at: Date.now(), used };
++  return used;
++}
++
++export function registerStorageRoutes(app: FastifyInstance): void {
++  // Real free space comes from the disk that holds the data volume; the limit is a soft one.
++  app.get("/api/storage", async (req, reply) => {
++    const user = requireUser(req, reply);
++    if (!user) return;
++    const st = await fs.promises.statfs(DATA_DIR);
++    return {
++      free_bytes: Number(st.bavail) * Number(st.bsize),
++      total_bytes: Number(st.blocks) * Number(st.bsize),
++      used_bytes: await recordingsSize(),
++      limit_bytes: limitBytes(),
++    };
++  });
++}
+diff --git a/web/src/components/StorageMeter.tsx b/web/src/components/StorageMeter.tsx
+new file mode 100644
+index 0000000..675237c
+--- /dev/null
++++ b/web/src/components/StorageMeter.tsx
+@@ -0,0 +1,66 @@
++import { useEffect, useState } from "react";
++import { api } from "../lib/api";
++import { formatBytes } from "./ui";
++
++type Storage = {
++  free_bytes: number;
++  total_bytes: number;
++  used_bytes: number;
++  limit_bytes: number;
++};
++
++/** Free disk space (real, read from the server) plus a bar of the recordings against the soft limit. */
++export function StorageMeter() {
++  const [s, setS] = useState<Storage | null>(null);
++
++  useEffect(() => {
++    let alive = true;
++    const load = () =>
++      api<Storage>("/api/storage")
++        .then((res) => alive && setS(res))
++        .catch(() => undefined);
++    void load();
++    const timer = setInterval(() => void load(), 30_000);
++    return () => {
++      alive = false;
++      clearInterval(timer);
++    };
++  }, []);
++
++  if (!s) return null;
++
++  // The disk can run out before the limit does: the smaller of the two wins.
++  const diskCapacity = s.used_bytes + s.free_bytes;
++  const capacity = s.limit_bytes > 0 ? Math.min(s.limit_bytes, diskCapacity) : diskCapacity;
++  const diskIsTheLimit = s.limit_bytes === 0 || diskCapacity < s.limit_bytes;
++  const pct = capacity > 0 ? Math.min(100, (s.used_bytes / capacity) * 100) : 100;
++  const tone = pct >= 90 ? "bg-rec" : pct >= 70 ? "bg-amber-400" : "bg-emerald-400";
++
++  return (
++    <div className="mt-5 border-t border-edge pt-4">
++      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
++        <span className="text-gray-300">
++          Free disk space: <strong>{formatBytes(s.free_bytes)}</strong>
++          <span className="text-gray-500"> of {formatBytes(s.total_bytes)}</span>
++        </span>
++        <span className="text-xs text-gray-500">
++          Recordings: {formatBytes(s.used_bytes)} of {formatBytes(capacity)}
++          {s.limit_bytes > 0 && !diskIsTheLimit ? " limit" : ""}
++        </span>
++      </div>
++      <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel-2">
++        <div className={`h-full ${tone}`} style={{ width: `${pct}%` }} />
++      </div>
++      {s.limit_bytes > 0 && diskIsTheLimit && (
++        <p className="mt-2 text-xs text-amber-300">
++          The disk has less space than the {formatBytes(s.limit_bytes)} limit: the free disk space is what counts.
++        </p>
++      )}
++      {pct >= 90 && (
++        <p className="mt-2 text-xs text-rec">
++          Space is almost finished. Delete old sessions before recording a new one.
++        </p>
++      )}
++    </div>
++  );
++}
 diff --git a/web/src/pages/SessionDetailPage.tsx b/web/src/pages/SessionDetailPage.tsx
-index dad7845..363f0c9 100644
+index dad7845..82f315d 100644
 --- a/web/src/pages/SessionDetailPage.tsx
 +++ b/web/src/pages/SessionDetailPage.tsx
 @@ -330,7 +330,13 @@ export function SessionDetailPage() {
@@ -71,12 +229,28 @@ index dad7845..363f0c9 100644
                          {track.width ? ` · ${track.width}×${track.height}` : ""}
                        </td>
                        <td className="py-2 pr-4">
-@@ -354,8 +360,25 @@ export function SessionDetailPage() {
+@@ -354,35 +360,36 @@ export function SessionDetailPage() {
                              {track.width !== null && (
                                <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=mp4`}>MP4</a>
                              )}
 -                            <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=wav`}>WAV</a>
 -                            <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=raw`}>Raw</a>
+-                            {track.enhanced ? (
+-                              <a className="text-emerald-300 hover:underline" href={`/api/tracks/${track.id}/download?kind=enhanced`}>
+-                                Enhanced
+-                              </a>
+-                            ) : (
+-                              track.type !== "screen" && (
+-                                <button
+-                                  className="text-accent-2 hover:underline"
+-                                  title="Noise reduction + loudness normalization; mixes prefer it automatically"
+-                                  onClick={async () => {
+-                                    await api(`/api/tracks/${track.id}/enhance`, { body: {} });
+-                                    await load();
+-                                  }}
+-                                >
+-                                  Enhance
+-                                </button>
 +                            {!(
 +                              track.type === "camera" &&
 +                              recTracks.some(
@@ -85,46 +259,34 @@ index dad7845..363f0c9 100644
 +                                  t.status === "ready" &&
 +                                  t.participant_id === track.participant_id &&
 +                                  t.recording_id === track.recording_id
-+                              )
+                               )
 +                            ) && (
 +                              <a className="text-accent-2 hover:underline" href={`/api/tracks/${track.id}/download?kind=wav`}>WAV</a>
 +                            )}
-+                            <a
-+                              className="text-accent-2 hover:underline"
-+                              title="The file exactly as uploaded by the browser, no conversion"
-+                              href={`/api/tracks/${track.id}/download?kind=raw`}
-+                            >
-+                              Original
-+                            </a>
-                             {track.enhanced ? (
-                               <a className="text-emerald-300 hover:underline" href={`/api/tracks/${track.id}/download?kind=enhanced`}>
-                                 Enhanced
-@@ -364,13 +387,13 @@ export function SessionDetailPage() {
-                               track.type !== "screen" && (
-                                 <button
-                                   className="text-accent-2 hover:underline"
--                                  title="Noise reduction + loudness normalization; mixes prefer it automatically"
-+                                  title="Optional: reduces noise and evens out the volume (-16 LUFS), creating an extra Enhanced WAV. The original is kept; mixes use the enhanced one."
-                                   onClick={async () => {
-                                     await api(`/api/tracks/${track.id}/enhance`, { body: {} });
-                                     await load();
-                                   }}
-                                 >
--                                  Enhance
-+                                  Enhance audio
-                                 </button>
-                               )
++                            {track.type === "camera" && track.width === null && (
++                              <a
++                                className="text-accent-2 hover:underline"
++                                title="Low-quality compressed backup of the microphone (Opus)"
++                                href={`/api/tracks/${track.id}/download?kind=raw`}
++                              >
++                                Opus
++                              </a>
                              )}
-@@ -382,7 +405,7 @@ export function SessionDetailPage() {
-                               title="Original recording as uploaded — downloadable before processing finishes (partial while upload is in progress)"
+                           </div>
+                         ) : track.size_bytes > 0 ? (
+                           <div className="flex gap-2 text-xs">
+                             <a
+                               className="text-accent-2 hover:underline"
+-                              title="Original recording as uploaded — downloadable before processing finishes (partial while upload is in progress)"
++                              title="Recording as received so far — downloadable before processing finishes (partial while upload is in progress)"
                                href={`/api/tracks/${track.id}/download?kind=raw`}
                              >
 -                              Raw
-+                              Original
++                              Download
                              </a>
                              {track.status === "failed" && (
                                <button onClick={() => void reprocess(track.id)} className="text-accent-2 hover:underline">
-@@ -423,24 +446,6 @@ export function SessionDetailPage() {
+@@ -423,24 +430,6 @@ export function SessionDetailPage() {
                >
                  Create mixed audio
                </Button>
@@ -149,3 +311,23 @@ index dad7845..363f0c9 100644
                {readyTracks.length > 0 && (
                  <>
                    <Link to={`/recordings/${recording.id}/edit`}>
+diff --git a/web/src/pages/StudioPage.tsx b/web/src/pages/StudioPage.tsx
+index 85f5d9c..3da4f44 100644
+--- a/web/src/pages/StudioPage.tsx
++++ b/web/src/pages/StudioPage.tsx
+@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
+ import { api, type Session, type Studio, type StudioMember } from "../lib/api";
+ import { Badge, Button, Card, Input, Modal, Select, Textarea, statusTone } from "../components/ui";
+ import { PencilIcon } from "../components/icons";
++import { StorageMeter } from "../components/StorageMeter";
+ 
+ export function StudioPage() {
+   const { studioId } = useParams<{ studioId: string }>();
+@@ -174,6 +175,7 @@ export function StudioPage() {
+               Create
+             </Button>
+           </div>
++          <StorageMeter />
+         </Card>
+ 
+         <div className="mt-6 flex flex-col gap-3">

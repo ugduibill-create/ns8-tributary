@@ -3,5 +3,5 @@
     "title": "get-configuration output",
     "$id": "http://schema.nethserver.org/tributary/get-configuration-output.json",
     "type": "object",
-    "required": ["host", "lets_encrypt", "allow_registration", "ice_servers"]
+    "required": ["host", "lets_encrypt", "allow_registration", "ice_servers", "storage_limit_gb"]
 }

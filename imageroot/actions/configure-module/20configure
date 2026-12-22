@@ -31,6 +31,7 @@ agent.set_env('ALLOW_REGISTRATION', str(request['allow_registration']))
 os.umask(0o077)
 with agent.safe_open('tributary.env') as f:
     print(f"TRIBUTARY_ALLOW_REGISTRATION={str(request['allow_registration']).lower()}", file=f)
+    print(f"TRIBUTARY_STORAGE_LIMIT_GB={int(request.get('storage_limit_gb', 10))}", file=f)
     if ice:
         print(f"ICE_SERVERS={ice}", file=f)
 

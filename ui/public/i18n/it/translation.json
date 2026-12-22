@@ -30,6 +30,8 @@
         "ice_servers": "Server ICE (opzionale, JSON)",
         "ice_servers_help": "Elenco STUN/TURN per ospiti dietro NAT restrittivi",
         "invalid_ice_servers": "Inserisci un array JSON valido",
+        "storage_limit_gb": "Limite spazio registrazioni (GB, 0 = nessun limite)",
+        "storage_limit_gb_help": "Limite indicativo mostrato nella barra dello spazio. Non blocca mai la registrazione.",
         "enabled": "Attivo",
         "disabled": "Disattivo"
     },

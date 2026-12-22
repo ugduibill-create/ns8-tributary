@@ -57,6 +57,16 @@
               :invalid-message="error.ice_servers"
               ref="ice_servers"
             ></cv-text-input>
+            <cv-text-input
+              type="number"
+              min="0"
+              :label="$t('settings.storage_limit_gb')"
+              v-model="storageLimitGb"
+              :helper-text="$t('settings.storage_limit_gb_help')"
+              :disabled="loading.getConfiguration || loading.configureModule"
+              :invalid-message="error.storage_limit_gb"
+              ref="storage_limit_gb"
+            ></cv-text-input>
             <cv-row v-if="error.configureModule">
               <cv-column>
                 <NsInlineNotification
@@ -114,6 +124,7 @@ export default {
       letsEncrypt: false,
       allowRegistration: false,
       iceServers: "",
+      storageLimitGb: "10",
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -125,6 +136,7 @@ export default {
         lets_encrypt: "",
         allow_registration: "",
         ice_servers: "",
+        storage_limit_gb: "",
       },
     };
   },
@@ -195,6 +207,7 @@ export default {
       this.letsEncrypt = config.lets_encrypt;
       this.allowRegistration = config.allow_registration;
       this.iceServers = config.ice_servers;
+      this.storageLimitGb = String(config.storage_limit_gb);
       this.focusElement("host");
     },
     validateConfigureModule() {
@@ -262,6 +275,7 @@ export default {
             lets_encrypt: this.letsEncrypt,
             allow_registration: this.allowRegistration,
             ice_servers: this.iceServers,
+            storage_limit_gb: parseInt(this.storageLimitGb, 10) || 0,
           },
           extra: {
             title: this.$t("settings.configure_instance", {

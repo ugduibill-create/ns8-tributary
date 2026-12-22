@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+- Studio page: free disk space read from the node and a bar with the recordings against a soft limit (default 10 GB, editable in the module settings; 0 disables it). It only warns, it never blocks recording.
+- Session page: only two downloads are left, the 48 kHz studio WAV and the compressed Opus backup. "Original" and "Enhance audio" are gone.
+
 ## 0.3.0
 - Lobby option "Record audio only (keep video for the call)": webcam in the call, only the microphone is recorded.
 - Deleting a live session now ends it first (no more "End the session before deleting it").
