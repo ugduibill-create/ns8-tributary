@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.2
+- Fix: the Opus backup download is now a proper Ogg Opus file (same audio, no re-encoding), so players show the duration and can seek. The browser's own file had no duration or index.
+
 ## 0.3.1
 - Studio page: free disk space read from the node and a bar with the recordings against a soft limit (default 10 GB, editable in the module settings; 0 disables it). It only warns, it never blocks recording.
 - Session page: only two downloads are left, the 48 kHz studio WAV and the compressed Opus backup. "Original" and "Enhance audio" are gone.

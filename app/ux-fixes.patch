@@ -18,6 +18,25 @@ index 621d29b..0047b3e 100644
  
  app.get("/api/health", async () => ({ ok: true, name: "tributary", now: Date.now() }));
  
+diff --git a/server/src/jobs/ffmpeg.ts b/server/src/jobs/ffmpeg.ts
+index a4e6104..935ca67 100644
+--- a/server/src/jobs/ffmpeg.ts
++++ b/server/src/jobs/ffmpeg.ts
+@@ -56,6 +56,14 @@ export async function toMp4(input: string, output: string, hasAudio: boolean): P
+   await run(FFMPEG, args);
+ }
+ 
++/**
++ * Repackage the browser's WebM/Opus audio as Ogg Opus without re-encoding.
++ * MediaRecorder files carry no duration or index, so players cannot seek in them.
++ */
++export async function remuxToOpus(input: string, output: string): Promise<void> {
++  await run(FFMPEG, ["-y", "-i", input, "-vn", "-c:a", "copy", "-f", "ogg", output]);
++}
++
+ /** Extract a 48kHz stereo WAV from any track (audio post-production deliverable). */
+ export async function toWav(input: string, output: string): Promise<void> {
+   await run(FFMPEG, ["-y", "-i", input, "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", output]);
 diff --git a/server/src/jobs/pipeline.ts b/server/src/jobs/pipeline.ts
 index b1ae0fb..d25eaa3 100644
 --- a/server/src/jobs/pipeline.ts
@@ -39,11 +58,68 @@ index b1ae0fb..d25eaa3 100644
  
    // Re-settle recording statuses in case a crash ate the final check.
    const openRecordings = db
+diff --git a/server/src/lib/storage.ts b/server/src/lib/storage.ts
+index 6d9a227..a9b1d29 100644
+--- a/server/src/lib/storage.ts
++++ b/server/src/lib/storage.ts
+@@ -29,6 +29,11 @@ export function rawTrackPath(trackId: string, ext: string): string {
+   return path.join(MEDIA_DIR, `${trackId}.raw.${ext}`);
+ }
+ 
++/** Compressed backup repackaged as Ogg Opus, so players know its duration and can seek. */
++export function opusBackupPath(trackId: string): string {
++  return path.join(MEDIA_DIR, `${trackId}.backup.opus`);
++}
++
+ export function mp4TrackPath(trackId: string): string {
+   return path.join(MEDIA_DIR, `${trackId}.mp4`);
+ }
 diff --git a/server/src/routes/media.ts b/server/src/routes/media.ts
-index baedd57..e4478ff 100644
+index baedd57..e1399a0 100644
 --- a/server/src/routes/media.ts
 +++ b/server/src/routes/media.ts
-@@ -419,8 +419,10 @@ export function registerMediaRoutes(app: FastifyInstance): void {
+@@ -10,11 +10,13 @@ import {
+   type TranscriptSegment,
+ } from "../lib/db.js";
+ import { newId, requireUser } from "../lib/auth.js";
++import { remuxToOpus } from "../jobs/ffmpeg.js";
+ import {
+   chunkPath,
+   enhancedWavPath,
+   exportPath,
+   mp4TrackPath,
++  opusBackupPath,
+   rawTrackPath,
+   wavTrackPath,
+ } from "../lib/storage.js";
+@@ -241,6 +243,26 @@ export function registerMediaRoutes(app: FastifyInstance): void {
+     switch (kind ?? "mp4") {
+       case "raw":
+         return streamOriginal(req, reply, track, base);
++      case "opus": {
++        // Seekable Ogg Opus made once from the assembled browser recording, then cached.
++        const out = opusBackupPath(trackId);
++        if (!fs.existsSync(out)) {
++          const rawFile = ["webm", "ogg", "m4a", "mp4"]
++            .map((ext) => rawTrackPath(trackId, ext))
++            .find((p) => fs.existsSync(p));
++          if (!rawFile) return reply.code(404).send({ error: "File not available yet" });
++          const tmp = `${out}.${process.pid}.tmp`;
++          try {
++            await remuxToOpus(rawFile, tmp);
++            fs.renameSync(tmp, out);
++          } catch (err) {
++            fs.rmSync(tmp, { force: true });
++            req.log.error(err);
++            return reply.code(500).send({ error: "Could not prepare the Opus file" });
++          }
++        }
++        return streamFile(req, reply, out, `${base}.opus`, "audio/ogg");
++      }
+       case "wav": {
+         const wavPath = wavTrackPath(trackId);
+         if (fs.existsSync(wavPath)) {
+@@ -419,8 +441,10 @@ export function registerMediaRoutes(app: FastifyInstance): void {
      const { recordingId } = req.params as { recordingId: string };
      const recording = recordingOwnedByUser(recordingId, user.id);
      if (!recording) return reply.code(404).send({ error: "Recording not found" });
@@ -211,7 +287,7 @@ index 0000000..675237c
 +  );
 +}
 diff --git a/web/src/pages/SessionDetailPage.tsx b/web/src/pages/SessionDetailPage.tsx
-index dad7845..82f315d 100644
+index dad7845..af8e479 100644
 --- a/web/src/pages/SessionDetailPage.tsx
 +++ b/web/src/pages/SessionDetailPage.tsx
 @@ -330,7 +330,13 @@ export function SessionDetailPage() {
@@ -267,7 +343,7 @@ index dad7845..82f315d 100644
 +                              <a
 +                                className="text-accent-2 hover:underline"
 +                                title="Low-quality compressed backup of the microphone (Opus)"
-+                                href={`/api/tracks/${track.id}/download?kind=raw`}
++                                href={`/api/tracks/${track.id}/download?kind=opus`}
 +                              >
 +                                Opus
 +                              </a>
