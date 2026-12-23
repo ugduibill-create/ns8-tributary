@@ -293,15 +293,18 @@ index 424d73b..ca06a53 100644
          </button>
        </div>
 diff --git a/web/src/components/RoomView.tsx b/web/src/components/RoomView.tsx
-index c5e0fdc..1492851 100644
+index c5e0fdc..12e913c 100644
 --- a/web/src/components/RoomView.tsx
 +++ b/web/src/components/RoomView.tsx
-@@ -1,4 +1,4 @@
+@@ -1,6 +1,6 @@
 -import { useCallback, useEffect, useState, type ReactNode } from "react";
 +import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
  import { useRoom, type RoomConfig } from "../lib/useRoom";
- import { listDevices, type DeviceInfo } from "../lib/media";
+-import { listDevices, type DeviceInfo } from "../lib/media";
++import { canChooseSpeaker, listDevices, setOutputDevice, type DeviceInfo } from "../lib/media";
  import type { UploadHealth } from "../lib/recorder/upload-manager";
+ import { Badge, Button, Input, Modal, Select, formatBytes, formatDuration } from "./ui";
+ import { ChatPanel } from "./ChatPanel";
 @@ -23,6 +23,31 @@ import {
    UploadIcon,
  } from "./icons";
@@ -357,7 +360,85 @@ index c5e0fdc..1492851 100644
          {label}
        </span>
      </button>
-@@ -211,6 +241,18 @@ export function RoomView({
+@@ -72,16 +102,22 @@ function DevicePicker({
+   audioOnly,
+   recording,
+   onSwitch,
++  speakerId,
++  onSpeaker,
+   onClose,
+ }: {
+   cameraStream: MediaStream;
+   audioOnly: boolean;
+   recording: boolean;
+   onSwitch: (kind: "audio" | "video", deviceId: string) => Promise<void>;
++  speakerId: string;
++  onSpeaker: (deviceId: string) => void;
+   onClose: () => void;
+ }) {
+   const [cameras, setCameras] = useState<DeviceInfo[] | null>(null);
+   const [microphones, setMicrophones] = useState<DeviceInfo[] | null>(null);
++  const [speakers, setSpeakers] = useState<DeviceInfo[]>([]);
++  const [speakerError, setSpeakerError] = useState(false);
+   const [currentCam, setCurrentCam] = useState("");
+   const [currentMic, setCurrentMic] = useState("");
+   const [switching, setSwitching] = useState<"audio" | "video" | null>(null);
+@@ -96,6 +132,8 @@ function DevicePicker({
+       void listDevices().then((d) => {
+         setCameras(d.cameras);
+         setMicrophones(d.microphones);
++        // "default" duplicates our own first entry.
++        setSpeakers(d.speakers.filter((s) => s.deviceId && s.deviceId !== "default"));
+       });
+       readCurrent();
+     };
+@@ -114,8 +152,20 @@ function DevicePicker({
+     }
+   };
+ 
++  const applySpeaker = async (deviceId: string) => {
++    setSpeakerError(false);
++    try {
++      // Try on a throwaway element first, so a refused device is reported even
++      // when nobody else is in the room yet.
++      await setOutputDevice(new Audio(), deviceId);
++      onSpeaker(deviceId);
++    } catch {
++      setSpeakerError(true);
++    }
++  };
++
+   return (
+-    <Modal title="Camera & microphone" onClose={onClose}>
++    <Modal title="Camera & audio" onClose={onClose}>
+       {!audioOnly && (
+         <>
+           <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Camera</label>
+@@ -140,8 +190,22 @@ function DevicePicker({
+           ...(microphones ?? []).map((m) => ({ value: m.deviceId, label: m.label })),
+         ]}
+       />
++      {canChooseSpeaker && speakers.length > 0 && (
++        <>
++          <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Audio output</label>
++          <Select
++            value={speakerId}
++            onChange={(v) => void applySpeaker(v)}
++            options={[
++              { value: "", label: "Default output" },
++              ...speakers.map((s) => ({ value: s.deviceId, label: s.label })),
++            ]}
++          />
++          {speakerError && <p className="text-xs text-amber-400">This output could not be used.</p>}
++        </>
++      )}
+       <p className="text-xs text-gray-500">
+-        Switching is instant for everyone in the call.
++        Camera and microphone switch instantly for everyone in the call; the audio output only changes what you hear.
+         {recording
+           ? " Your local recording continues seamlessly — a new segment starts on the new device and the takes are stitched in post-production."
+           : ""}
+@@ -211,10 +275,35 @@ export function RoomView({
    onLeave: () => void;
  }) {
    const room = useRoom(config);
@@ -376,7 +457,24 @@ index c5e0fdc..1492851 100644
    const [chatOpen, setChatOpen] = useState(false);
    const [peopleOpen, setPeopleOpen] = useState(false);
    const [prompterOpen, setPrompterOpen] = useState(false);
-@@ -297,7 +339,7 @@ export function RoomView({
+   const [devicesOpen, setDevicesOpen] = useState(false);
++  const [speakerId, setSpeakerId] = useState("");
++
++  // Back to the default output if the chosen one gets unplugged.
++  useEffect(() => {
++    if (!speakerId) return;
++    const check = () => {
++      void listDevices().then((d) => {
++        if (!d.speakers.some((s) => s.deviceId === speakerId)) setSpeakerId("");
++      });
++    };
++    navigator.mediaDevices.addEventListener("devicechange", check);
++    return () => navigator.mediaDevices.removeEventListener("devicechange", check);
++  }, [speakerId]);
+   const [elapsedMs, setElapsedMs] = useState(0);
+   const [countdownLeft, setCountdownLeft] = useState<number | null>(null);
+   const [livePromptOpen, setLivePromptOpen] = useState(false);
+@@ -297,7 +386,7 @@ export function RoomView({
  
    if (room.replaced) {
      return (
@@ -385,7 +483,7 @@ index c5e0fdc..1492851 100644
          <h1 className="text-xl font-semibold">Opened somewhere else</h1>
          <p className="max-w-md text-sm text-gray-400">
            This session was opened in another tab or window, which is now the active connection.
-@@ -308,7 +350,7 @@ export function RoomView({
+@@ -308,7 +397,7 @@ export function RoomView({
  
    if (room.declined) {
      return (
@@ -394,7 +492,7 @@ index c5e0fdc..1492851 100644
          <h1 className="text-xl font-semibold">Entry declined</h1>
          <p className="max-w-md text-sm text-gray-400">The host declined your request to join.</p>
        </div>
-@@ -317,7 +359,7 @@ export function RoomView({
+@@ -317,7 +406,7 @@ export function RoomView({
  
    if (room.waiting) {
      return (
@@ -403,7 +501,7 @@ index c5e0fdc..1492851 100644
          <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-white" />
          <h1 className="text-xl font-semibold">Waiting for the host to let you in</h1>
          <p className="max-w-md text-sm text-gray-400">
-@@ -329,18 +371,18 @@ export function RoomView({
+@@ -329,18 +418,18 @@ export function RoomView({
    }
  
    return (
@@ -427,7 +525,7 @@ index c5e0fdc..1492851 100644
            {room.live && (
              <span className="flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold tracking-wide text-accent-2">
                <span className="h-2 w-2 animate-pulse rounded-full bg-accent-2" />
-@@ -396,16 +438,29 @@ export function RoomView({
+@@ -396,16 +485,29 @@ export function RoomView({
          ))}
  
        {/* Stage */}
@@ -464,7 +562,7 @@ index c5e0fdc..1492851 100644
                  {room.screenStream && (
                    <VideoTile stream={room.screenStream} name="Your screen" isSelf muted large />
                  )}
-@@ -414,15 +469,17 @@ export function RoomView({
+@@ -414,19 +516,22 @@ export function RoomView({
                  ))}
                </div>
              )}
@@ -491,7 +589,12 @@ index c5e0fdc..1492851 100644
              {room.peers.map((p) => (
                <VideoTile
                  key={p.participantId}
-@@ -437,7 +494,8 @@ export function RoomView({
+                 stream={p.media.camera}
++                speakerId={speakerId}
+                 name={p.name}
+                 micOn={p.state.mic}
+                 camOn={p.state.cam}
+@@ -437,7 +542,8 @@ export function RoomView({
              ))}
            </div>
            {room.peers.length === 0 && (
@@ -501,7 +604,7 @@ index c5e0fdc..1492851 100644
                You're the only one here. Share the invite link to bring in guests.
              </p>
            )}
-@@ -464,13 +522,13 @@ export function RoomView({
+@@ -464,13 +570,13 @@ export function RoomView({
        </div>
  
        {/* Controls */}
@@ -518,7 +621,7 @@ index c5e0fdc..1492851 100644
                >
                  <span className="h-3 w-3 rounded-[3px] bg-white" />
                  {countdownLeft !== null ? "Cancel" : `Stop · ${formatDuration(elapsedMs)}`}
-@@ -478,14 +536,14 @@ export function RoomView({
+@@ -478,14 +584,14 @@ export function RoomView({
              ) : (
                <button
                  onClick={() => void room.startRecording()}
@@ -535,7 +638,7 @@ index c5e0fdc..1492851 100644
            <ControlButton
              label={room.micOn ? "Mute" : "Unmute"}
              icon={room.micOn ? <MicIcon /> : <MicOffIcon />}
-@@ -498,6 +556,14 @@ export function RoomView({
+@@ -498,6 +604,14 @@ export function RoomView({
              active={room.camOn}
              onClick={room.toggleCam}
            />
@@ -550,7 +653,7 @@ index c5e0fdc..1492851 100644
            <ControlButton
              label={room.screenStream ? "Stop share" : "Share"}
              icon={<ScreenIcon />}
-@@ -550,7 +616,7 @@ export function RoomView({
+@@ -550,7 +664,7 @@ export function RoomView({
                />
              ))}
          </div>
@@ -559,6 +662,15 @@ index c5e0fdc..1492851 100644
            <ControlButton label="Leave" icon={<LeaveIcon />} danger onClick={leave} />
          </div>
        </footer>
+@@ -562,6 +676,8 @@ export function RoomView({
+           audioOnly={config.preset === "audio"}
+           recording={!!room.recording}
+           onSwitch={room.switchDevice}
++          speakerId={speakerId}
++          onSpeaker={setSpeakerId}
+           onClose={() => setDevicesOpen(false)}
+         />
+       )}
 diff --git a/web/src/components/StorageMeter.tsx b/web/src/components/StorageMeter.tsx
 new file mode 100644
 index 0000000..675237c
@@ -649,10 +761,49 @@ index 1a592f8..d9de685 100644
          </button>
        </div>
 diff --git a/web/src/components/VideoTile.tsx b/web/src/components/VideoTile.tsx
-index 78fec08..6eb529b 100644
+index 78fec08..97a1dcb 100644
 --- a/web/src/components/VideoTile.tsx
 +++ b/web/src/components/VideoTile.tsx
-@@ -138,7 +138,7 @@ export function VideoTile({
+@@ -1,6 +1,6 @@
+ import { useEffect, useRef, useState } from "react";
+ import type { UploadHealth } from "../lib/recorder/upload-manager";
+-import { watchMicLevel } from "../lib/media";
++import { canChooseSpeaker, setOutputDevice, watchMicLevel } from "../lib/media";
+ import { Badge } from "./ui";
+ import { MicIcon, MicOffIcon } from "./icons";
+ 
+@@ -53,6 +53,7 @@ export function VideoTile({
+   upload,
+   large,
+   onHostMute,
++  speakerId = "",
+ }: {
+   stream: MediaStream | null;
+   name: string;
+@@ -66,6 +67,8 @@ export function VideoTile({
+   large?: boolean;
+   /** Present when the local user is a host viewing a guest tile. */
+   onHostMute?: () => void;
++  /** Output device chosen for the other participants' voices; "" = system default. */
++  speakerId?: string;
+ }) {
+   const videoRef = useRef<HTMLVideoElement | null>(null);
+   const [volume, setVolume] = useState(1);
+@@ -125,6 +128,13 @@ export function VideoTile({
+     if (videoRef.current) videoRef.current.volume = volume;
+   }, [volume, stream]);
+ 
++  useEffect(() => {
++    const el = videoRef.current as (HTMLVideoElement & { sinkId?: string }) | null;
++    if (!el || muted || isSelf || !canChooseSpeaker || (el.sinkId ?? "") === speakerId) return;
++    // A device that vanished (unplugged) rejects: playback stays where it was.
++    setOutputDevice(el, speakerId).catch(() => {});
++  }, [speakerId, stream, muted, isSelf]);
++
+   return (
+     <div
+       className={`group relative overflow-hidden rounded-2xl bg-panel-2 ring-1 ring-edge ${
+@@ -138,7 +148,7 @@ export function VideoTile({
            autoPlay
            playsInline
            muted={muted || isSelf}
@@ -662,10 +813,26 @@ index 78fec08..6eb529b 100644
            }`}
          />
 diff --git a/web/src/lib/media.ts b/web/src/lib/media.ts
-index 16a7cbf..27a9745 100644
+index 16a7cbf..02114e8 100644
 --- a/web/src/lib/media.ts
 +++ b/web/src/lib/media.ts
-@@ -53,7 +53,11 @@ export function buildConstraints(settings: CaptureSettings): MediaStreamConstrai
+@@ -3,6 +3,15 @@ import type { PeerDevices } from "./rtc/signaling";
+ 
+ export type DeviceInfo = { deviceId: string; label: string };
+ 
++/** Whether this browser lets a page pick the audio output (not the case on iOS). */
++export const canChooseSpeaker =
++  typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
++
++/** Routes a media element to an output device; "" is the system default. */
++export function setOutputDevice(element: HTMLMediaElement, deviceId: string): Promise<void> {
++  return (element as HTMLMediaElement & { setSinkId(id: string): Promise<void> }).setSinkId(deviceId);
++}
++
+ export async function listDevices(): Promise<{
+   cameras: DeviceInfo[];
+   microphones: DeviceInfo[];
+@@ -53,7 +62,11 @@ export function buildConstraints(settings: CaptureSettings): MediaStreamConstrai
        ? { width: 3840, height: 2160 }
        : settings.preset === "high"
          ? { width: 1920, height: 1080 }

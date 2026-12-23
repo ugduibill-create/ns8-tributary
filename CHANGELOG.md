@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.10
+- Live room: the Devices panel can choose the audio output (speakers or headphones) for the other participants' voices, in browsers that support it. The choice is not saved across page reloads.
+
 ## 0.4.9
 - Live room: webcams are placed side by side only when that makes them larger, otherwise stacked (tall narrow windows no longer get two small tiles). Control bar is icons only below 1280 px, with labels on one row from 1280 px up.
 
