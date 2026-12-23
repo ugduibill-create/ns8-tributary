@@ -1474,7 +1474,7 @@ index dad7845..af8e479 100644
                  <>
                    <Link to={`/recordings/${recording.id}/edit`}>
 diff --git a/web/src/pages/StudioPage.tsx b/web/src/pages/StudioPage.tsx
-index 85f5d9c..3da4f44 100644
+index 85f5d9c..a9ada9b 100644
 --- a/web/src/pages/StudioPage.tsx
 +++ b/web/src/pages/StudioPage.tsx
 @@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
@@ -1493,3 +1493,13 @@ index 85f5d9c..3da4f44 100644
          </Card>
  
          <div className="mt-6 flex flex-col gap-3">
+@@ -203,6 +205,9 @@ export function StudioPage() {
+                     Copy invite link
+                   </Button>
+                 )}
++                <Link to={`/sessions/${session.id}`} title="Recordings and exports, without entering the studio">
++                  <Button variant="ghost">Open session</Button>
++                </Link>
+                 <Button
+                   variant="ghost"
+                   className="!text-gray-400 hover:!text-rec"
