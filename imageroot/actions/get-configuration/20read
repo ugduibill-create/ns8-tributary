@@ -20,5 +20,8 @@ json.dump({
     'lets_encrypt': os.getenv('TRAEFIK_LETS_ENCRYPT', 'False') == 'True',
     'allow_registration': os.getenv('ALLOW_REGISTRATION', 'False') == 'True',
     'ice_servers': env.get('ICE_SERVERS', ''),
+    'livekit_url': env.get('LIVEKIT_URL', ''),
+    'livekit_api_key': env.get('LIVEKIT_API_KEY', ''),
+    'livekit_secret_set': bool(env.get('LIVEKIT_API_SECRET')),
     'storage_limit_gb': int(env.get('TRIBUTARY_STORAGE_LIMIT_GB', '10')),
 }, fp=sys.stdout)

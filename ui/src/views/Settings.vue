@@ -58,6 +58,32 @@
               ref="ice_servers"
             ></cv-text-input>
             <cv-text-input
+              :label="$t('settings.livekit_url')"
+              v-model="livekitUrl"
+              :helper-text="$t('settings.livekit_url_help')"
+              placeholder="wss://your-project.livekit.cloud"
+              :disabled="loading.getConfiguration || loading.configureModule"
+              :invalid-message="error.livekit_url"
+              ref="livekit_url"
+            ></cv-text-input>
+            <cv-text-input
+              :label="$t('settings.livekit_api_key')"
+              v-model="livekitApiKey"
+              :disabled="loading.getConfiguration || loading.configureModule"
+              :invalid-message="error.livekit_api_key"
+              ref="livekit_api_key"
+            ></cv-text-input>
+            <cv-text-input
+              type="password"
+              :label="$t('settings.livekit_api_secret')"
+              v-model="livekitApiSecret"
+              :placeholder="livekitSecretSet ? $t('settings.livekit_secret_saved') : ''"
+              :helper-text="$t('settings.livekit_api_secret_help')"
+              :disabled="loading.getConfiguration || loading.configureModule"
+              :invalid-message="error.livekit_api_secret"
+              ref="livekit_api_secret"
+            ></cv-text-input>
+            <cv-text-input
               type="number"
               min="0"
               :label="$t('settings.storage_limit_gb')"
@@ -125,6 +151,10 @@ export default {
       allowRegistration: false,
       iceServers: "",
       storageLimitGb: "10",
+      livekitUrl: "",
+      livekitApiKey: "",
+      livekitApiSecret: "",
+      livekitSecretSet: false,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -137,6 +167,9 @@ export default {
         allow_registration: "",
         ice_servers: "",
         storage_limit_gb: "",
+        livekit_url: "",
+        livekit_api_key: "",
+        livekit_api_secret: "",
       },
     };
   },
@@ -208,6 +241,10 @@ export default {
       this.allowRegistration = config.allow_registration;
       this.iceServers = config.ice_servers;
       this.storageLimitGb = String(config.storage_limit_gb);
+      this.livekitUrl = config.livekit_url;
+      this.livekitApiKey = config.livekit_api_key;
+      this.livekitApiSecret = "";
+      this.livekitSecretSet = config.livekit_secret_set;
       this.focusElement("host");
     },
     validateConfigureModule() {
@@ -276,6 +313,9 @@ export default {
             allow_registration: this.allowRegistration,
             ice_servers: this.iceServers,
             storage_limit_gb: parseInt(this.storageLimitGb, 10) || 0,
+            livekit_url: this.livekitUrl,
+            livekit_api_key: this.livekitApiKey,
+            livekit_api_secret: this.livekitApiSecret,
           },
           extra: {
             title: this.$t("settings.configure_instance", {

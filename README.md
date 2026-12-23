@@ -6,11 +6,11 @@ built from the [sergio-fry fork](https://github.com/sergio-fry/tributary) at `0f
 
 ## Install
 
-    add-module ghcr.io/ugduibill-create/tributary:0.3.2 1
+    add-module ghcr.io/ugduibill-create/tributary:0.4.0 1
 
 Update an existing instance to a new version:
 
-    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.3.2","instances":["tributary1"]}'
+    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.4.0","instances":["tributary1"]}'
 
 ## Configure
 
@@ -36,3 +36,13 @@ This is a patch on top of upstream (`app/audio-only.patch`).
 ## Uninstall
 
     remove-module --no-preserve tributary1
+
+## LiveKit (optional)
+
+By default guests connect directly to each other (mesh WebRTC). From remote networks this can fail
+(black tiles, missing video). In the module settings you can enter a LiveKit server instead:
+
+- **LiveKit URL**: `wss://<your-project>.livekit.cloud` (or your own LiveKit server)
+- **API key** and **API secret**: from the LiveKit project settings
+
+Leave the three fields empty to go back to direct connections. Recording stays local to each browser.

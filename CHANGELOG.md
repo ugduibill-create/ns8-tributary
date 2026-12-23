@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0
+- Optional LiveKit mode: new settings (URL, API key, API secret). When set, the live call goes through LiveKit (SFU) instead of direct browser-to-browser connections, which fixes black tiles and failed connections between remote guests. Recording is unchanged (local, per participant). The secret is stored in the protected env file, never shown again, and an empty field keeps the saved one. Backup, restore and clone keep these settings.
+
 ## 0.3.2
 - Fix: the Opus backup download is now a proper Ogg Opus file (same audio, no re-encoding), so players show the duration and can seek. The browser's own file had no duration or index.
 

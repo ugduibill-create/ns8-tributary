@@ -12,6 +12,30 @@ import agent
 
 request = json.load(sys.stdin)
 ice = request.get('ice_servers', '').strip()
+lk_url = request.get('livekit_url', '').strip()
+lk_key = request.get('livekit_api_key', '').strip()
+lk_secret = request.get('livekit_api_secret', '').strip()
+
+try:
+    previous = agent.read_envfile('tributary.env')
+except FileNotFoundError:
+    previous = {}
+if lk_url and not lk_secret:
+    # the secret is never sent back to the UI: an empty field keeps the saved one
+    lk_secret = previous.get('LIVEKIT_API_SECRET', '')
+
+def fail(field, error, value=''):
+    agent.set_status('validation-failed')
+    json.dump([{'field': field, 'parameter': field, 'value': value, 'error': error}], fp=sys.stdout)
+    sys.exit(3)
+
+if lk_url or lk_key:
+    if not lk_url.startswith(('wss://', 'ws://')):
+        fail('livekit_url', 'invalid_livekit_url', lk_url)
+    if not lk_key:
+        fail('livekit_api_key', 'livekit_field_required')
+    if not lk_secret:
+        fail('livekit_api_secret', 'livekit_field_required')
 
 if ice:
     try:
@@ -34,6 +58,10 @@ with agent.safe_open('tributary.env') as f:
     print(f"TRIBUTARY_STORAGE_LIMIT_GB={int(request.get('storage_limit_gb', 10))}", file=f)
     if ice:
         print(f"ICE_SERVERS={ice}", file=f)
+    if lk_url:
+        print(f"LIVEKIT_URL={lk_url}", file=f)
+        print(f"LIVEKIT_API_KEY={lk_key}", file=f)
+        print(f"LIVEKIT_API_SECRET={lk_secret}", file=f)
 
 # Browsers allow camera and microphone only over HTTPS
 agent.set_route({

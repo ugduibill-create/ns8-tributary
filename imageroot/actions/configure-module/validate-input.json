@@ -9,6 +9,9 @@
         "lets_encrypt": {"type": "boolean"},
         "allow_registration": {"type": "boolean"},
         "ice_servers": {"type": "string"},
-        "storage_limit_gb": {"type": "integer", "minimum": 0, "maximum": 100000}
+        "storage_limit_gb": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "livekit_url": {"type": "string"},
+        "livekit_api_key": {"type": "string"},
+        "livekit_api_secret": {"type": "string"}
     }
 }

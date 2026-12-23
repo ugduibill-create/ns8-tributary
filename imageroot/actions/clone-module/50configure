@@ -18,6 +18,8 @@ if os.getenv('TRAEFIK_HOST'):
         'lets_encrypt': False,
         'allow_registration': os.getenv('ALLOW_REGISTRATION') == 'True',
         'ice_servers': ice,
+        'livekit_url': saved.get('LIVEKIT_URL', ''),
+        'livekit_api_key': saved.get('LIVEKIT_API_KEY', ''),
         'storage_limit_gb': int(saved.get('TRIBUTARY_STORAGE_LIMIT_GB', '10')),
     })
     agent.assert_exp(ret['exit_code'] == 0, 'configure-module failed')
