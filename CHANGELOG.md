@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2
+- Live room layout, tested on phone (portrait and landscape), tablet and desktop from 800 to 1920 px, with up to 4 people, with and without recording, and with the People/Chat/Script panels open: controls always inside the screen, webcams never cut, panels on phones cover only the webcam area (the buttons stay usable) and have a bigger close button, compact bar on landscape phones.
+
 ## 0.4.1
 - Live room on phones: the controls at the bottom are always on screen (icon-only, wrapping), the page no longer gets wider than the screen, the webcams are stacked (one column up to 3 people, two beyond) and never cut at the top or cropped, the header wraps, and People/Chat/Script open full screen. Uses the dynamic viewport height so the browser bar no longer hides the buttons. Desktop layout is unchanged.
 
