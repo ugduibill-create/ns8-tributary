@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.4
+- Webcam quality: two new choices before joining, 480p and 360p (the selector, formerly "Recording quality", now says "Webcam quality"). Each participant picks their own. In some browsers/cameras the recorded video file can stay at the camera's native resolution, only with a lower bitrate.
+
 ## 0.4.3
 - Live room: on wide, short windows the webcams (and a shared screen) now shrink to fit the height of the stage instead of taking the full width and being cut at the bottom.
 

@@ -231,6 +231,25 @@ index d1dcc0d..3898d27 100644
            ✕
          </button>
        </div>
+diff --git a/web/src/components/Lobby.tsx b/web/src/components/Lobby.tsx
+index cce5836..e8b422a 100644
+--- a/web/src/components/Lobby.tsx
++++ b/web/src/components/Lobby.tsx
+@@ -172,11 +172,13 @@ export function Lobby({
+           />
+           {showQualityPicker !== false && (
+             <>
+-              <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Recording quality</label>
++              <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Webcam quality</label>
+               <Select
+                 value={preset}
+                 onChange={(v) => setPreset(v as QualityPreset)}
+                 options={[
++                  { value: "lowest", label: "Lowest — 360p (slow connections)" },
++                  { value: "low", label: "Low — 480p" },
+                   { value: "standard", label: "Standard — 720p" },
+                   { value: "high", label: "High — 1080p" },
+                   { value: "ultra", label: "Ultra — 4K (device permitting)" },
 diff --git a/web/src/components/ParticipantsPanel.tsx b/web/src/components/ParticipantsPanel.tsx
 index 424d73b..ca06a53 100644
 --- a/web/src/components/ParticipantsPanel.tsx
@@ -533,6 +552,42 @@ index 78fec08..6eb529b 100644
              camOn === false ? "hidden" : ""
            }`}
          />
+diff --git a/web/src/lib/media.ts b/web/src/lib/media.ts
+index 16a7cbf..27a9745 100644
+--- a/web/src/lib/media.ts
++++ b/web/src/lib/media.ts
+@@ -53,7 +53,11 @@ export function buildConstraints(settings: CaptureSettings): MediaStreamConstrai
+       ? { width: 3840, height: 2160 }
+       : settings.preset === "high"
+         ? { width: 1920, height: 1080 }
+-        : { width: 1280, height: 720 };
++        : settings.preset === "low"
++          ? { width: 854, height: 480 }
++          : settings.preset === "lowest"
++            ? { width: 640, height: 360 }
++            : { width: 1280, height: 720 };
+   const video: MediaTrackConstraints | boolean =
+     settings.preset === "audio"
+       ? false
+diff --git a/web/src/lib/recorder/recorder.ts b/web/src/lib/recorder/recorder.ts
+index a4e4595..c71d9fe 100644
+--- a/web/src/lib/recorder/recorder.ts
++++ b/web/src/lib/recorder/recorder.ts
+@@ -31,11 +31,13 @@ export function recordableStream(stream: MediaStream, audioOnly: boolean): Media
+   return audioOnly ? new MediaStream(stream.getAudioTracks()) : stream;
+ }
+ 
+-export type QualityPreset = "standard" | "high" | "ultra" | "audio";
++export type QualityPreset = "lowest" | "low" | "standard" | "high" | "ultra" | "audio";
+ 
+ /** Default video bitrates (Mbps) per quality preset — the lobby pre-fills its
+  * bitrate input from these and lets the user override the recording target. */
+ export const PRESET_VIDEO_BITRATE_MBPS: Record<Exclude<QualityPreset, "audio">, number> = {
++  lowest: 1, // 360p
++  low: 2.5, // 480p
+   standard: 5,
+   high: 8,
+   ultra: 35, // 4K, device permitting — expect ~7× the upload volume of standard
 diff --git a/web/src/pages/JoinPage.tsx b/web/src/pages/JoinPage.tsx
 index a02d6f9..1247ba4 100644
 --- a/web/src/pages/JoinPage.tsx
