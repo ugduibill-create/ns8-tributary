@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.9
+- Live room: webcams are placed side by side only when that makes them larger, otherwise stacked (tall narrow windows no longer get two small tiles). Control bar is icons only below 1280 px, with labels on one row from 1280 px up.
+
 ## 0.4.8
 - Before joining, new defaults: webcam quality 480p, "I'm wearing headphones" off (echo cancellation and noise suppression on), "Record audio only" on.
 

@@ -293,7 +293,7 @@ index 424d73b..ca06a53 100644
          </button>
        </div>
 diff --git a/web/src/components/RoomView.tsx b/web/src/components/RoomView.tsx
-index c5e0fdc..bc78914 100644
+index c5e0fdc..1492851 100644
 --- a/web/src/components/RoomView.tsx
 +++ b/web/src/components/RoomView.tsx
 @@ -1,4 +1,4 @@
@@ -302,10 +302,25 @@ index c5e0fdc..bc78914 100644
  import { useRoom, type RoomConfig } from "../lib/useRoom";
  import { listDevices, type DeviceInfo } from "../lib/media";
  import type { UploadHealth } from "../lib/recorder/upload-manager";
-@@ -23,6 +23,16 @@ import {
+@@ -23,6 +23,31 @@ import {
    UploadIcon,
  } from "./icons";
  
++/** Columns that make the 16:9 tiles as large as possible inside the stage. */
++function tileLayout(count: number, width: number, height: number, gap: number) {
++  let best = { cols: 1, width: 0 };
++  if (!width || !height) return best;
++  for (let cols = 1; cols <= count; cols++) {
++    const rows = Math.ceil(count / cols);
++    const byWidth = (width - (cols - 1) * gap) / cols;
++    const byHeight = (((height - (rows - 1) * gap) / rows) * 16) / 9;
++    const tile = Math.floor(Math.min(byWidth, byHeight));
++    // on a near tie keep fewer columns (stacked)
++    if (tile > best.width + 1) best = { cols, width: tile };
++  }
++  return best;
++}
++
 +function SelfViewIcon({ hidden }: { hidden: boolean }) {
 +  return (
 +    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -319,7 +334,7 @@ index c5e0fdc..bc78914 100644
  function ControlButton({
    label,
    icon,
-@@ -41,7 +51,12 @@ function ControlButton({
+@@ -41,7 +66,12 @@ function ControlButton({
    highlighted?: boolean;
  }) {
    return (
@@ -328,30 +343,40 @@ index c5e0fdc..bc78914 100644
 +      onClick={onClick}
 +      title={label}
 +      aria-label={label}
-+      className="group flex w-11 flex-col items-center gap-1.5 sm:w-16 [@media(max-height:480px)]:w-11"
++      className="group flex w-11 flex-col items-center gap-1.5 xl:w-16 [@media(max-height:480px)]:w-11"
 +    >
        <span
          className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
            danger
-@@ -55,7 +70,7 @@ function ControlButton({
+@@ -55,7 +85,7 @@ function ControlButton({
        >
          {icon}
        </span>
 -      <span className="text-[11px] leading-none text-gray-400 group-hover:text-gray-300">
-+      <span className="hidden text-[11px] leading-none text-gray-400 group-hover:text-gray-300 sm:block [@media(max-height:480px)]:hidden">
++      <span className="hidden text-[11px] leading-none text-gray-400 group-hover:text-gray-300 xl:block [@media(max-height:480px)]:hidden">
          {label}
        </span>
      </button>
-@@ -211,6 +226,8 @@ export function RoomView({
+@@ -211,6 +241,18 @@ export function RoomView({
    onLeave: () => void;
  }) {
    const room = useRoom(config);
 +  // Local only: the camera keeps being sent and recorded, you just stop seeing yourself.
 +  const [selfHidden, setSelfHidden] = useState(false);
++  const [stage, setStage] = useState<HTMLElement | null>(null);
++  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
++  useEffect(() => {
++    if (!stage) return;
++    const observer = new ResizeObserver(([entry]) =>
++      setStageSize({ w: entry.contentRect.width, h: entry.contentRect.height })
++    );
++    observer.observe(stage);
++    return () => observer.disconnect();
++  }, [stage]);
    const [chatOpen, setChatOpen] = useState(false);
    const [peopleOpen, setPeopleOpen] = useState(false);
    const [prompterOpen, setPrompterOpen] = useState(false);
-@@ -297,7 +314,7 @@ export function RoomView({
+@@ -297,7 +339,7 @@ export function RoomView({
  
    if (room.replaced) {
      return (
@@ -360,7 +385,7 @@ index c5e0fdc..bc78914 100644
          <h1 className="text-xl font-semibold">Opened somewhere else</h1>
          <p className="max-w-md text-sm text-gray-400">
            This session was opened in another tab or window, which is now the active connection.
-@@ -308,7 +325,7 @@ export function RoomView({
+@@ -308,7 +350,7 @@ export function RoomView({
  
    if (room.declined) {
      return (
@@ -369,7 +394,7 @@ index c5e0fdc..bc78914 100644
          <h1 className="text-xl font-semibold">Entry declined</h1>
          <p className="max-w-md text-sm text-gray-400">The host declined your request to join.</p>
        </div>
-@@ -317,7 +334,7 @@ export function RoomView({
+@@ -317,7 +359,7 @@ export function RoomView({
  
    if (room.waiting) {
      return (
@@ -378,7 +403,7 @@ index c5e0fdc..bc78914 100644
          <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-white" />
          <h1 className="text-xl font-semibold">Waiting for the host to let you in</h1>
          <p className="max-w-md text-sm text-gray-400">
-@@ -329,18 +346,18 @@ export function RoomView({
+@@ -329,18 +371,18 @@ export function RoomView({
    }
  
    return (
@@ -402,7 +427,7 @@ index c5e0fdc..bc78914 100644
            {room.live && (
              <span className="flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold tracking-wide text-accent-2">
                <span className="h-2 w-2 animate-pulse rounded-full bg-accent-2" />
-@@ -396,16 +413,37 @@ export function RoomView({
+@@ -396,16 +438,29 @@ export function RoomView({
          ))}
  
        {/* Stage */}
@@ -410,6 +435,7 @@ index c5e0fdc..bc78914 100644
 -        <main className="flex flex-1 flex-col justify-center overflow-y-auto p-4">
 +      <div className="relative flex min-h-0 flex-1">
 +        <main
++          ref={setStage}
 +          className={`flex min-w-0 flex-1 flex-col overflow-y-auto p-2 [container-type:size] sm:p-4 ${room.peers.length === 0 ? "pb-10 sm:pb-12" : ""}`}
 +        >
 +          {/* my-auto centers the grid when it fits and still lets the top tiles scroll into view when it does not.
@@ -419,27 +445,18 @@ index c5e0fdc..bc78914 100644
 -            style={{
 -              gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, Math.ceil(Math.sqrt(room.peers.length + 1))))}, minmax(0, 1fr))`,
 -            }}
-+            className="mx-auto my-auto grid w-full grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-[var(--gap)] [--c:var(--cols-sm)] [--gap:0.5rem] [--r:var(--rows-sm)] sm:[--c:var(--cols)] sm:[--gap:1rem] sm:[--r:var(--rows)]"
-+            style={
-+              (() => {
-+                const n = Math.max(1, room.peers.length + (selfHidden ? 0 : 1));
-+                const cols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(n))));
-+                const colsSm = n <= 3 ? 1 : 2;
-+                const fit = !(room.screenStream || peerScreens.length > 0);
-+                return {
-+                  "--cols": cols,
-+                  "--cols-sm": colsSm,
-+                  "--rows": Math.ceil(n / cols),
-+                  "--rows-sm": Math.ceil(n / colsSm),
-+                  ...(fit
-+                    ? {
-+                        maxWidth:
-+                          "calc(var(--c) * (100cqh - (var(--r) - 1) * var(--gap)) / var(--r) * 16 / 9 + (var(--c) - 1) * var(--gap))",
-+                      }
-+                    : {}),
-+                } as CSSProperties;
-+              })()
-+            }
++            className="mx-auto my-auto grid w-full gap-2 sm:gap-4"
++            style={(() => {
++              const n = Math.max(1, room.peers.length + (selfHidden ? 0 : 1));
++              const sharing = !!room.screenStream || peerScreens.length > 0;
++              const gap = window.innerWidth >= 640 ? 16 : 8;
++              const layout = tileLayout(n, stageSize.w, stageSize.h, gap);
++              return {
++                gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
++                // with a shared screen the stage scrolls, so the grid keeps the full width
++                maxWidth: sharing || !layout.width ? undefined : layout.cols * layout.width + (layout.cols - 1) * gap,
++              };
++            })()}
            >
              {(room.screenStream || peerScreens.length > 0) && (
 -              <div className="col-span-full grid gap-4">
@@ -447,7 +464,7 @@ index c5e0fdc..bc78914 100644
                  {room.screenStream && (
                    <VideoTile stream={room.screenStream} name="Your screen" isSelf muted large />
                  )}
-@@ -414,15 +452,17 @@ export function RoomView({
+@@ -414,15 +469,17 @@ export function RoomView({
                  ))}
                </div>
              )}
@@ -474,7 +491,7 @@ index c5e0fdc..bc78914 100644
              {room.peers.map((p) => (
                <VideoTile
                  key={p.participantId}
-@@ -437,7 +477,8 @@ export function RoomView({
+@@ -437,7 +494,8 @@ export function RoomView({
              ))}
            </div>
            {room.peers.length === 0 && (
@@ -484,29 +501,29 @@ index c5e0fdc..bc78914 100644
                You're the only one here. Share the invite link to bring in guests.
              </p>
            )}
-@@ -464,13 +505,13 @@ export function RoomView({
+@@ -464,13 +522,13 @@ export function RoomView({
        </div>
  
        {/* Controls */}
 -      <footer className="grid grid-cols-[1fr_auto_1fr] items-center border-t border-edge bg-panel px-6 py-3">
 -        <div className="flex items-center">
-+      <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-edge bg-panel px-2 py-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-0 sm:px-6 sm:py-3 [@media(max-height:480px)]:py-1">
-+        <div className="order-1 flex items-center sm:order-none">
++      <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-edge bg-panel px-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-0 lg:px-6 lg:py-3 [@media(max-height:480px)]:py-1">
++        <div className="order-1 flex items-center lg:order-none">
            {config.isHost &&
              (room.recording || countdownLeft !== null ? (
                <button
                  onClick={() => void room.stopRecording()}
 -                className="flex items-center gap-2.5 rounded-full bg-rec px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85"
-+                className="flex items-center gap-2.5 rounded-full bg-rec px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85 sm:px-5"
++                className="flex items-center gap-2.5 rounded-full bg-rec px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85 lg:px-5"
                >
                  <span className="h-3 w-3 rounded-[3px] bg-white" />
                  {countdownLeft !== null ? "Cancel" : `Stop · ${formatDuration(elapsedMs)}`}
-@@ -478,14 +519,14 @@ export function RoomView({
+@@ -478,14 +536,14 @@ export function RoomView({
              ) : (
                <button
                  onClick={() => void room.startRecording()}
 -                className="flex items-center gap-2.5 rounded-full bg-rec px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85"
-+                className="flex items-center gap-2.5 rounded-full bg-rec px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85 sm:px-5"
++                className="flex items-center gap-2.5 rounded-full bg-rec px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85 lg:px-5"
                >
                  <span className="h-3 w-3 rounded-full bg-white" />
                  Record
@@ -514,11 +531,11 @@ index c5e0fdc..bc78914 100644
              ))}
          </div>
 -        <div className="flex items-start justify-center gap-1">
-+        <div className="order-3 flex w-full flex-wrap items-start justify-center gap-1 sm:order-none sm:w-auto">
++        <div className="order-3 flex w-full flex-wrap items-start justify-center gap-1 lg:order-none lg:w-auto">
            <ControlButton
              label={room.micOn ? "Mute" : "Unmute"}
              icon={room.micOn ? <MicIcon /> : <MicOffIcon />}
-@@ -498,6 +539,14 @@ export function RoomView({
+@@ -498,6 +556,14 @@ export function RoomView({
              active={room.camOn}
              onClick={room.toggleCam}
            />
@@ -533,12 +550,12 @@ index c5e0fdc..bc78914 100644
            <ControlButton
              label={room.screenStream ? "Stop share" : "Share"}
              icon={<ScreenIcon />}
-@@ -550,7 +599,7 @@ export function RoomView({
+@@ -550,7 +616,7 @@ export function RoomView({
                />
              ))}
          </div>
 -        <div className="flex items-start justify-end">
-+        <div className="order-2 flex items-start justify-end sm:order-none">
++        <div className="order-2 flex items-start justify-end lg:order-none">
            <ControlButton label="Leave" icon={<LeaveIcon />} danger onClick={leave} />
          </div>
        </footer>
