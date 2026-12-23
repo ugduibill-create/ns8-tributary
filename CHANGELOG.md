@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.3
+- Live room: on wide, short windows the webcams (and a shared screen) now shrink to fit the height of the stage instead of taking the full width and being cut at the bottom.
+
 ## 0.4.2
 - Live room layout, tested on phone (portrait and landscape), tablet and desktop from 800 to 1920 px, with up to 4 people, with and without recording, and with the People/Chat/Script panels open: controls always inside the screen, webcams never cut, panels on phones cover only the webcam area (the buttons stay usable) and have a bigger close button, compact bar on landscape phones.
 
