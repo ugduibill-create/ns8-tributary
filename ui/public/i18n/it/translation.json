@@ -27,6 +27,8 @@
         "host": "Nome host (FQDN)",
         "lets_encrypt": "Richiedi certificato Let's Encrypt",
         "allow_registration": "Consenti nuove registrazioni",
+        "turn_enabled": "Usa server TURN/ICE",
+        "livekit_enabled": "Usa LiveKit",
         "ice_servers": "Server ICE (opzionale, JSON)",
         "ice_servers_help": "Elenco STUN/TURN per ospiti dietro NAT restrittivi",
         "invalid_ice_servers": "Inserisci un array JSON valido",

@@ -6,11 +6,11 @@ built from the [sergio-fry fork](https://github.com/sergio-fry/tributary) at `0f
 
 ## Install
 
-    add-module ghcr.io/ugduibill-create/tributary:0.4.6 1
+    add-module ghcr.io/ugduibill-create/tributary:0.4.7 1
 
 Update an existing instance to a new version:
 
-    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.4.6","instances":["tributary1"]}'
+    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.4.7","instances":["tributary1"]}'
 
 ## Configure
 

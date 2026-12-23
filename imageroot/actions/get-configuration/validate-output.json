@@ -3,5 +3,5 @@
     "title": "get-configuration output",
     "$id": "http://schema.nethserver.org/tributary/get-configuration-output.json",
     "type": "object",
-    "required": ["host", "lets_encrypt", "allow_registration", "ice_servers", "storage_limit_gb", "livekit_url", "livekit_api_key", "livekit_secret_set"]
+    "required": ["host", "lets_encrypt", "allow_registration", "turn_enabled", "ice_servers", "livekit_enabled", "storage_limit_gb", "livekit_url", "livekit_api_key", "livekit_secret_set"]
 }

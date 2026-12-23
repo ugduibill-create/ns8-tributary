@@ -15,13 +15,18 @@ try:
 except FileNotFoundError:
     env = {}
 
+def saved_value(name):
+    return env.get(name) or env.get('TRIBUTARY_OFF_' + name, '')
+
 json.dump({
     'host': os.getenv('TRAEFIK_HOST', ''),
     'lets_encrypt': os.getenv('TRAEFIK_LETS_ENCRYPT', 'False') == 'True',
     'allow_registration': os.getenv('ALLOW_REGISTRATION', 'False') == 'True',
-    'ice_servers': env.get('ICE_SERVERS', ''),
-    'livekit_url': env.get('LIVEKIT_URL', ''),
-    'livekit_api_key': env.get('LIVEKIT_API_KEY', ''),
-    'livekit_secret_set': bool(env.get('LIVEKIT_API_SECRET')),
+    'turn_enabled': env.get('TRIBUTARY_TURN_ENABLED', 'true') == 'true',
+    'ice_servers': saved_value('ICE_SERVERS'),
+    'livekit_enabled': env.get('TRIBUTARY_LIVEKIT_ENABLED', 'true') == 'true',
+    'livekit_url': saved_value('LIVEKIT_URL'),
+    'livekit_api_key': saved_value('LIVEKIT_API_KEY'),
+    'livekit_secret_set': bool(saved_value('LIVEKIT_API_SECRET')),
     'storage_limit_gb': int(env.get('TRIBUTARY_STORAGE_LIMIT_GB', '10')),
 }, fp=sys.stdout)

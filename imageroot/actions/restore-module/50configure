@@ -12,14 +12,18 @@ import agent.tasks
 # restore-module stdin was consumed by earlier steps: read the values saved by 06copyenv
 if os.getenv('TRAEFIK_HOST'):
     saved = agent.read_envfile('tributary.env')
-    ice = saved.get('ICE_SERVERS', '')
+    def saved_value(name):
+        return saved.get(name) or saved.get('TRIBUTARY_OFF_' + name, '')
+
     ret = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='configure-module', data={
         'host': os.environ['TRAEFIK_HOST'],
         'lets_encrypt': False,
         'allow_registration': os.getenv('ALLOW_REGISTRATION') == 'True',
-        'ice_servers': ice,
-        'livekit_url': saved.get('LIVEKIT_URL', ''),
-        'livekit_api_key': saved.get('LIVEKIT_API_KEY', ''),
+        'turn_enabled': saved.get('TRIBUTARY_TURN_ENABLED', 'true') == 'true',
+        'ice_servers': saved_value('ICE_SERVERS'),
+        'livekit_enabled': saved.get('TRIBUTARY_LIVEKIT_ENABLED', 'true') == 'true',
+        'livekit_url': saved_value('LIVEKIT_URL'),
+        'livekit_api_key': saved_value('LIVEKIT_API_KEY'),
         'storage_limit_gb': int(saved.get('TRIBUTARY_STORAGE_LIMIT_GB', '10')),
     })
     agent.assert_exp(ret['exit_code'] == 0, 'configure-module failed')

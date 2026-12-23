@@ -20,16 +20,24 @@ try:
     previous = agent.read_envfile('tributary.env')
 except FileNotFoundError:
     previous = {}
-if lk_url and not lk_secret:
+def saved_value(name):
+    # values of a switched off feature are parked under TRIBUTARY_OFF_*
+    return previous.get(name) or previous.get('TRIBUTARY_OFF_' + name, '')
+
+# a request without the switches keeps the previous choice (default: on)
+turn_enabled = request.get('turn_enabled', previous.get('TRIBUTARY_TURN_ENABLED', 'true') == 'true')
+lk_enabled = request.get('livekit_enabled', previous.get('TRIBUTARY_LIVEKIT_ENABLED', 'true') == 'true')
+
+if (lk_url or lk_key) and not lk_secret:
     # the secret is never sent back to the UI: an empty field keeps the saved one
-    lk_secret = previous.get('LIVEKIT_API_SECRET', '')
+    lk_secret = saved_value('LIVEKIT_API_SECRET')
 
 def fail(field, error, value=''):
     agent.set_status('validation-failed')
     json.dump([{'field': field, 'parameter': field, 'value': value, 'error': error}], fp=sys.stdout)
     sys.exit(3)
 
-if lk_url or lk_key:
+if lk_enabled and (lk_url or lk_key):
     if not lk_url.startswith(('wss://', 'ws://')):
         fail('livekit_url', 'invalid_livekit_url', lk_url)
     if not lk_key:
@@ -56,12 +64,17 @@ os.umask(0o077)
 with agent.safe_open('tributary.env') as f:
     print(f"TRIBUTARY_ALLOW_REGISTRATION={str(request['allow_registration']).lower()}", file=f)
     print(f"TRIBUTARY_STORAGE_LIMIT_GB={int(request.get('storage_limit_gb', 10))}", file=f)
+    print(f"TRIBUTARY_TURN_ENABLED={str(turn_enabled).lower()}", file=f)
+    print(f"TRIBUTARY_LIVEKIT_ENABLED={str(lk_enabled).lower()}", file=f)
+    # the app only reads the plain names: the OFF ones are just kept for later
+    ice_prefix = '' if turn_enabled else 'TRIBUTARY_OFF_'
+    lk_prefix = '' if lk_enabled else 'TRIBUTARY_OFF_'
     if ice:
-        print(f"ICE_SERVERS={ice}", file=f)
-    if lk_url:
-        print(f"LIVEKIT_URL={lk_url}", file=f)
-        print(f"LIVEKIT_API_KEY={lk_key}", file=f)
-        print(f"LIVEKIT_API_SECRET={lk_secret}", file=f)
+        print(f"{ice_prefix}ICE_SERVERS={ice}", file=f)
+    if lk_url or lk_key:
+        print(f"{lk_prefix}LIVEKIT_URL={lk_url}", file=f)
+        print(f"{lk_prefix}LIVEKIT_API_KEY={lk_key}", file=f)
+        print(f"{lk_prefix}LIVEKIT_API_SECRET={lk_secret}", file=f)
 
 # Browsers allow camera and microphone only over HTTPS
 agent.set_route({

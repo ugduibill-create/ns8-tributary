@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.7
+- Settings: two separate switches, for the TURN/ICE servers and for LiveKit. A switched off feature keeps its saved values.
+
 ## 0.4.6
 - LiveKit mode: received webcams no longer get stuck on a low quality layer (adaptive stream turned off, since the app never told LiveKit the tile size). Uses more bandwidth; lower "Webcam quality" to save it.
 

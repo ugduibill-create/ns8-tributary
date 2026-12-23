@@ -49,6 +49,15 @@
               <template slot="text-left">{{ $t("settings.disabled") }}</template>
               <template slot="text-right">{{ $t("settings.enabled") }}</template>
             </cv-toggle>
+            <cv-toggle
+              value="turn_enabled"
+              :label="$t('settings.turn_enabled')"
+              v-model="turnEnabled"
+              :disabled="loading.getConfiguration || loading.configureModule"
+            >
+              <template slot="text-left">{{ $t("settings.disabled") }}</template>
+              <template slot="text-right">{{ $t("settings.enabled") }}</template>
+            </cv-toggle>
             <cv-text-input
               :label="$t('settings.ice_servers')"
               v-model="iceServers"
@@ -57,6 +66,15 @@
               :invalid-message="error.ice_servers"
               ref="ice_servers"
             ></cv-text-input>
+            <cv-toggle
+              value="livekit_enabled"
+              :label="$t('settings.livekit_enabled')"
+              v-model="livekitEnabled"
+              :disabled="loading.getConfiguration || loading.configureModule"
+            >
+              <template slot="text-left">{{ $t("settings.disabled") }}</template>
+              <template slot="text-right">{{ $t("settings.enabled") }}</template>
+            </cv-toggle>
             <cv-text-input
               :label="$t('settings.livekit_url')"
               v-model="livekitUrl"
@@ -149,7 +167,9 @@ export default {
       host: "",
       letsEncrypt: false,
       allowRegistration: false,
+      turnEnabled: true,
       iceServers: "",
+      livekitEnabled: true,
       storageLimitGb: "10",
       livekitUrl: "",
       livekitApiKey: "",
@@ -239,7 +259,9 @@ export default {
       this.host = config.host;
       this.letsEncrypt = config.lets_encrypt;
       this.allowRegistration = config.allow_registration;
+      this.turnEnabled = config.turn_enabled;
       this.iceServers = config.ice_servers;
+      this.livekitEnabled = config.livekit_enabled;
       this.storageLimitGb = String(config.storage_limit_gb);
       this.livekitUrl = config.livekit_url;
       this.livekitApiKey = config.livekit_api_key;
@@ -311,7 +333,9 @@ export default {
             host: this.host,
             lets_encrypt: this.letsEncrypt,
             allow_registration: this.allowRegistration,
+            turn_enabled: this.turnEnabled,
             ice_servers: this.iceServers,
+            livekit_enabled: this.livekitEnabled,
             storage_limit_gb: parseInt(this.storageLimitGb, 10) || 0,
             livekit_url: this.livekitUrl,
             livekit_api_key: this.livekitApiKey,
