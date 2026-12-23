@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- Live room on phones: the controls at the bottom are always on screen (icon-only, wrapping), the page no longer gets wider than the screen, the webcams are stacked (one column up to 3 people, two beyond) and never cut at the top or cropped, the header wraps, and People/Chat/Script open full screen. Uses the dynamic viewport height so the browser bar no longer hides the buttons. Desktop layout is unchanged.
+
 ## 0.4.0
 - Optional LiveKit mode: new settings (URL, API key, API secret). When set, the live call goes through LiveKit (SFU) instead of direct browser-to-browser connections, which fixes black tiles and failed connections between remote guests. Recording is unchanged (local, per participant). The secret is stored in the protected env file, never shown again, and an empty field keeps the saved one. Backup, restore and clone keep these settings.
 

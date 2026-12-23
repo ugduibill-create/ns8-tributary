@@ -214,6 +214,186 @@ index 0000000..0483f69
 +    };
 +  });
 +}
+diff --git a/web/src/components/ChatPanel.tsx b/web/src/components/ChatPanel.tsx
+index d1dcc0d..f765604 100644
+--- a/web/src/components/ChatPanel.tsx
++++ b/web/src/components/ChatPanel.tsx
+@@ -28,7 +28,7 @@ export function ChatPanel({
+   };
+ 
+   return (
+-    <div className="flex h-full w-80 flex-col border-l border-edge bg-panel">
++    <div className="fixed inset-0 z-40 flex flex-col border-l border-edge bg-panel sm:static sm:z-auto sm:h-full sm:w-80">
+       <div className="flex items-center justify-between border-b border-edge px-4 py-3">
+         <h2 className="text-sm font-semibold">Chat</h2>
+         <button onClick={onClose} className="text-gray-400 hover:text-white">
+diff --git a/web/src/components/ParticipantsPanel.tsx b/web/src/components/ParticipantsPanel.tsx
+index 424d73b..46c6287 100644
+--- a/web/src/components/ParticipantsPanel.tsx
++++ b/web/src/components/ParticipantsPanel.tsx
+@@ -104,7 +104,7 @@ export function ParticipantsPanel({
+   onClose: () => void;
+ }) {
+   return (
+-    <div className="flex h-full w-80 flex-col border-l border-edge bg-panel">
++    <div className="fixed inset-0 z-40 flex flex-col border-l border-edge bg-panel sm:static sm:z-auto sm:h-full sm:w-80">
+       <div className="flex items-center justify-between border-b border-edge px-4 py-3">
+         <h2 className="text-sm font-semibold">
+           People <span className="ml-1 text-gray-500">{participants.length}</span>
+diff --git a/web/src/components/RoomView.tsx b/web/src/components/RoomView.tsx
+index c5e0fdc..7de9bb7 100644
+--- a/web/src/components/RoomView.tsx
++++ b/web/src/components/RoomView.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useState, type ReactNode } from "react";
++import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+ import { useRoom, type RoomConfig } from "../lib/useRoom";
+ import { listDevices, type DeviceInfo } from "../lib/media";
+ import type { UploadHealth } from "../lib/recorder/upload-manager";
+@@ -41,7 +41,12 @@ function ControlButton({
+   highlighted?: boolean;
+ }) {
+   return (
+-    <button onClick={onClick} className="group flex w-16 flex-col items-center gap-1.5">
++    <button
++      onClick={onClick}
++      title={label}
++      aria-label={label}
++      className="group flex w-11 flex-col items-center gap-1.5 sm:w-16"
++    >
+       <span
+         className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+           danger
+@@ -55,7 +60,7 @@ function ControlButton({
+       >
+         {icon}
+       </span>
+-      <span className="text-[11px] leading-none text-gray-400 group-hover:text-gray-300">
++      <span className="hidden text-[11px] leading-none text-gray-400 group-hover:text-gray-300 sm:block">
+         {label}
+       </span>
+     </button>
+@@ -297,7 +302,7 @@ export function RoomView({
+ 
+   if (room.replaced) {
+     return (
+-      <div className="flex h-screen flex-col items-center justify-center gap-3 p-8 text-center">
++      <div className="flex h-dvh flex-col items-center justify-center gap-3 p-8 text-center">
+         <h1 className="text-xl font-semibold">Opened somewhere else</h1>
+         <p className="max-w-md text-sm text-gray-400">
+           This session was opened in another tab or window, which is now the active connection.
+@@ -308,7 +313,7 @@ export function RoomView({
+ 
+   if (room.declined) {
+     return (
+-      <div className="flex h-screen flex-col items-center justify-center gap-3 p-8 text-center">
++      <div className="flex h-dvh flex-col items-center justify-center gap-3 p-8 text-center">
+         <h1 className="text-xl font-semibold">Entry declined</h1>
+         <p className="max-w-md text-sm text-gray-400">The host declined your request to join.</p>
+       </div>
+@@ -317,7 +322,7 @@ export function RoomView({
+ 
+   if (room.waiting) {
+     return (
+-      <div className="flex h-screen flex-col items-center justify-center gap-4 p-8 text-center">
++      <div className="flex h-dvh flex-col items-center justify-center gap-4 p-8 text-center">
+         <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-white" />
+         <h1 className="text-xl font-semibold">Waiting for the host to let you in</h1>
+         <p className="max-w-md text-sm text-gray-400">
+@@ -329,18 +334,18 @@ export function RoomView({
+   }
+ 
+   return (
+-    <div className="flex h-screen flex-col">
++    <div className="flex h-dvh flex-col">
+       {/* Header */}
+-      <header className="flex items-center justify-between border-b border-edge bg-panel px-5 py-3">
+-        <div className="flex items-center gap-3">
++      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-edge bg-panel px-3 py-2 sm:px-5 sm:py-3">
++        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+           <span className="bg-gradient-to-r from-accent-2 to-accent bg-clip-text font-bold tracking-tight text-transparent">
+             Tributary
+           </span>
+           <span className="h-4 w-px bg-edge" />
+-          <span className="text-sm text-gray-300">{sessionTitle}</span>
++          <span className="min-w-0 truncate text-sm text-gray-300">{sessionTitle}</span>
+           {!room.connected && <Badge tone="yellow">reconnecting…</Badge>}
+         </div>
+-        <div className="flex items-center gap-3">
++        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+           {room.live && (
+             <span className="flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold tracking-wide text-accent-2">
+               <span className="h-2 w-2 animate-pulse rounded-full bg-accent-2" />
+@@ -397,15 +402,20 @@ export function RoomView({
+ 
+       {/* Stage */}
+       <div className="flex min-h-0 flex-1">
+-        <main className="flex flex-1 flex-col justify-center overflow-y-auto p-4">
++        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto p-2 sm:p-4">
++          {/* my-auto centers the grid when it fits and still lets the top tiles scroll into view when it does not */}
+           <div
+-            className="grid gap-4"
+-            style={{
+-              gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, Math.ceil(Math.sqrt(room.peers.length + 1))))}, minmax(0, 1fr))`,
+-            }}
++            className="my-auto grid grid-cols-[repeat(var(--cols-sm),minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-4"
++            style={
++              {
++                "--cols": Math.min(3, Math.max(1, Math.ceil(Math.sqrt(room.peers.length + 1)))),
++                // phones: one column up to three people, two columns beyond that
++                "--cols-sm": room.peers.length + 1 <= 3 ? 1 : 2,
++              } as CSSProperties
++            }
+           >
+             {(room.screenStream || peerScreens.length > 0) && (
+-              <div className="col-span-full grid gap-4">
++              <div className="col-span-full grid gap-2 sm:gap-4">
+                 {room.screenStream && (
+                   <VideoTile stream={room.screenStream} name="Your screen" isSelf muted large />
+                 )}
+@@ -464,13 +474,13 @@ export function RoomView({
+       </div>
+ 
+       {/* Controls */}
+-      <footer className="grid grid-cols-[1fr_auto_1fr] items-center border-t border-edge bg-panel px-6 py-3">
+-        <div className="flex items-center">
++      <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-edge bg-panel px-2 py-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-0 sm:px-6 sm:py-3">
++        <div className="order-1 flex items-center sm:order-none">
+           {config.isHost &&
+             (room.recording || countdownLeft !== null ? (
+               <button
+                 onClick={() => void room.stopRecording()}
+-                className="flex items-center gap-2.5 rounded-full bg-rec px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85"
++                className="flex items-center gap-2.5 rounded-full bg-rec px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85 sm:px-5"
+               >
+                 <span className="h-3 w-3 rounded-[3px] bg-white" />
+                 {countdownLeft !== null ? "Cancel" : `Stop · ${formatDuration(elapsedMs)}`}
+@@ -478,14 +488,14 @@ export function RoomView({
+             ) : (
+               <button
+                 onClick={() => void room.startRecording()}
+-                className="flex items-center gap-2.5 rounded-full bg-rec px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85"
++                className="flex items-center gap-2.5 rounded-full bg-rec px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rec/85 sm:px-5"
+               >
+                 <span className="h-3 w-3 rounded-full bg-white" />
+                 Record
+               </button>
+             ))}
+         </div>
+-        <div className="flex items-start justify-center gap-1">
++        <div className="order-3 flex w-full flex-wrap items-start justify-center gap-1 sm:order-none sm:w-auto">
+           <ControlButton
+             label={room.micOn ? "Mute" : "Unmute"}
+             icon={room.micOn ? <MicIcon /> : <MicOffIcon />}
+@@ -550,7 +560,7 @@ export function RoomView({
+               />
+             ))}
+         </div>
+-        <div className="flex items-start justify-end">
++        <div className="order-2 flex items-start justify-end sm:order-none">
+           <ControlButton label="Leave" icon={<LeaveIcon />} danger onClick={leave} />
+         </div>
+       </footer>
 diff --git a/web/src/components/StorageMeter.tsx b/web/src/components/StorageMeter.tsx
 new file mode 100644
 index 0000000..675237c
@@ -286,6 +466,52 @@ index 0000000..675237c
 +    </div>
 +  );
 +}
+diff --git a/web/src/components/Teleprompter.tsx b/web/src/components/Teleprompter.tsx
+index 1a592f8..7a2a3b7 100644
+--- a/web/src/components/Teleprompter.tsx
++++ b/web/src/components/Teleprompter.tsx
+@@ -51,7 +51,7 @@ export function Teleprompter({
+   };
+ 
+   return (
+-    <div className="flex h-full w-80 flex-col border-l border-edge bg-panel">
++    <div className="fixed inset-0 z-40 flex flex-col border-l border-edge bg-panel sm:static sm:z-auto sm:h-full sm:w-80">
+       <div className="flex items-center justify-between border-b border-edge px-4 py-3">
+         <h2 className="text-sm font-semibold">Teleprompter</h2>
+         <button onClick={onClose} className="text-gray-400 hover:text-white">
+diff --git a/web/src/components/VideoTile.tsx b/web/src/components/VideoTile.tsx
+index 78fec08..6eb529b 100644
+--- a/web/src/components/VideoTile.tsx
++++ b/web/src/components/VideoTile.tsx
+@@ -138,7 +138,7 @@ export function VideoTile({
+           autoPlay
+           playsInline
+           muted={muted || isSelf}
+-          className={`h-full w-full object-cover ${isSelf ? "scale-x-[-1]" : ""} ${
++          className={`h-full w-full bg-black object-contain ${isSelf ? "scale-x-[-1]" : ""} ${
+             camOn === false ? "hidden" : ""
+           }`}
+         />
+diff --git a/web/src/pages/JoinPage.tsx b/web/src/pages/JoinPage.tsx
+index a02d6f9..1247ba4 100644
+--- a/web/src/pages/JoinPage.tsx
++++ b/web/src/pages/JoinPage.tsx
+@@ -10,13 +10,13 @@ type Joined = { participant: ParticipantInfo; token: string; session: { id: stri
+ 
+ function GuestShell({ children }: { children: ReactNode }) {
+   return (
+-    <div className="min-h-screen bg-ink">
++    <div className="min-h-dvh bg-ink">
+       <header className="border-b border-edge bg-panel px-6 py-3">
+         <span className="bg-gradient-to-r from-accent-2 to-accent bg-clip-text text-2xl font-bold tracking-tight text-transparent">
+           Tributary
+         </span>
+       </header>
+-      <main className="flex min-h-[calc(100vh-57px)] items-center justify-center p-6">{children}</main>
++      <main className="flex min-h-[calc(100dvh-57px)] items-center justify-center p-6">{children}</main>
+     </div>
+   );
+ }
 diff --git a/web/src/pages/SessionDetailPage.tsx b/web/src/pages/SessionDetailPage.tsx
 index dad7845..af8e479 100644
 --- a/web/src/pages/SessionDetailPage.tsx
