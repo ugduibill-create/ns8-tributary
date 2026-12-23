@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.11
+- Live room, Devices panel: microphone VU meter and an "Automatic gain" switch (on by default). With it off, - and + set the microphone volume in 15 steps; the result goes into the recording and the call. The system volume is not changed.
+- Live room: the host has an "Invite" button that copies the guest link.
+
 ## 0.4.10
 - Live room: the Devices panel can choose the audio output (speakers or headphones) for the other participants' voices, in browsers that support it. The choice is not saved across page reloads.
 

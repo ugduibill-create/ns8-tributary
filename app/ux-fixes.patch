@@ -273,6 +273,117 @@ index cce5836..494b1c5 100644
                    { value: "standard", label: "Standard — 720p" },
                    { value: "high", label: "High — 1080p" },
                    { value: "ultra", label: "Ultra — 4K (device permitting)" },
+diff --git a/web/src/components/MicLevel.tsx b/web/src/components/MicLevel.tsx
+new file mode 100644
+index 0000000..6d3aa07
+--- /dev/null
++++ b/web/src/components/MicLevel.tsx
+@@ -0,0 +1,105 @@
++import { useEffect, useState } from "react";
++import { MIC_STEPS, watchLevelDb } from "../lib/micGain";
++
++const FLOOR_DB = -60;
++const SEGMENTS = 30;
++/** Number of lit segments for a level in dBFS. */
++const lit = (db: number) => Math.round((Math.max(0, Math.min(-FLOOR_DB, db - FLOOR_DB)) / -FLOOR_DB) * SEGMENTS);
++
++/** Segmented VU meter of the outgoing microphone signal, with a peak marker. */
++function VuMeter({ track, muted }: { track: MediaStreamTrack | null; muted: boolean }) {
++  const [level, setLevel] = useState({ rms: 0, peak: 0, clip: false });
++
++  useEffect(() => {
++    if (!track) return;
++    let hold = FLOOR_DB;
++    let clipUntil = 0;
++    let last = performance.now();
++    return watchLevelDb(track, (rms, peak) => {
++      const now = performance.now();
++      hold = Math.max(peak, hold - ((now - last) / 1000) * 12, FLOOR_DB);
++      last = now;
++      if (peak >= -0.1) clipUntil = now + 2500;
++      setLevel({ rms: lit(rms), peak: lit(hold), clip: now < clipUntil });
++    });
++  }, [track]);
++
++  return (
++    <div>
++      <div
++        role="meter"
++        aria-label="Microphone level"
++        aria-valuemin={0}
++        aria-valuemax={SEGMENTS}
++        aria-valuenow={level.peak}
++        className="flex h-4 gap-0.5"
++      >
++        {Array.from({ length: SEGMENTS }, (_, i) => {
++          const on = i < level.rms || i === level.peak - 1;
++          const colour =
++            i >= SEGMENTS * 0.9
++              ? on ? "bg-red-500" : "bg-red-500/20"
++              : i >= SEGMENTS * 0.7
++                ? on ? "bg-amber-400" : "bg-amber-400/20"
++                : on ? "bg-emerald-400" : "bg-emerald-400/20";
++          return <span key={i} className={`flex-1 rounded-[1px] ${colour}`} />;
++        })}
++      </div>
++      {muted ? (
++        <p className="mt-1 text-center text-[11px] text-amber-400">Microphone muted</p>
++      ) : (
++        level.clip && <p className="mt-1 text-center text-[11px] font-bold text-rec">CLIP: too loud</p>
++      )}
++    </div>
++  );
++}
++
++export function MicLevel({
++  track,
++  muted,
++  auto,
++  step,
++  busy,
++  onAuto,
++  onStep,
++}: {
++  track: MediaStreamTrack | null;
++  muted: boolean;
++  auto: boolean;
++  step: number;
++  busy: boolean;
++  onAuto: (auto: boolean) => void;
++  onStep: (step: number) => void;
++}) {
++  const button =
++    "h-10 w-14 rounded-lg border border-edge bg-panel-2 text-xl leading-none text-gray-100 hover:bg-edge disabled:cursor-not-allowed disabled:opacity-40";
++  return (
++    <div className="space-y-3">
++      <VuMeter track={track} muted={muted} />
++      <button
++        type="button"
++        role="switch"
++        aria-checked={auto}
++        disabled={busy}
++        onClick={() => onAuto(!auto)}
++        className="flex items-center gap-2 text-sm text-gray-200 disabled:opacity-50"
++      >
++        <span className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${auto ? "bg-accent" : "bg-edge"}`}>
++          <span className={`h-4 w-4 rounded-full bg-white transition-transform ${auto ? "translate-x-4" : ""}`} />
++        </span>
++        Automatic gain
++      </button>
++      <div className="flex items-center justify-center gap-4">
++        <button type="button" aria-label="Lower microphone volume" className={button} disabled={auto || busy || step <= 1} onClick={() => onStep(step - 1)}>
++          −
++        </button>
++        <span aria-live="polite" className={`w-16 text-center text-sm tabular-nums ${auto ? "text-gray-500" : "text-gray-200"}`}>
++          {auto ? "Auto" : `${step} / ${MIC_STEPS}`}
++        </span>
++        <button type="button" aria-label="Raise microphone volume" className={button} disabled={auto || busy || step >= MIC_STEPS} onClick={() => onStep(step + 1)}>
++          +
++        </button>
++      </div>
++    </div>
++  );
++}
 diff --git a/web/src/components/ParticipantsPanel.tsx b/web/src/components/ParticipantsPanel.tsx
 index 424d73b..ca06a53 100644
 --- a/web/src/components/ParticipantsPanel.tsx
@@ -293,19 +404,30 @@ index 424d73b..ca06a53 100644
          </button>
        </div>
 diff --git a/web/src/components/RoomView.tsx b/web/src/components/RoomView.tsx
-index c5e0fdc..12e913c 100644
+index c5e0fdc..9b17677 100644
 --- a/web/src/components/RoomView.tsx
 +++ b/web/src/components/RoomView.tsx
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,9 @@
 -import { useCallback, useEffect, useState, type ReactNode } from "react";
 +import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
++import { api } from "../lib/api";
  import { useRoom, type RoomConfig } from "../lib/useRoom";
 -import { listDevices, type DeviceInfo } from "../lib/media";
++import { deviceTrack } from "../lib/micGain";
++import { MicLevel } from "./MicLevel";
 +import { canChooseSpeaker, listDevices, setOutputDevice, type DeviceInfo } from "../lib/media";
  import type { UploadHealth } from "../lib/recorder/upload-manager";
  import { Badge, Button, Input, Modal, Select, formatBytes, formatDuration } from "./ui";
  import { ChatPanel } from "./ChatPanel";
-@@ -23,6 +23,31 @@ import {
+@@ -12,6 +15,7 @@ import {
+   CamOffIcon,
+   ChatIcon,
+   GearIcon,
++  LinkIcon,
+   LeaveIcon,
+   LiveIcon,
+   MicIcon,
+@@ -23,6 +27,31 @@ import {
    UploadIcon,
  } from "./icons";
  
@@ -337,7 +459,7 @@ index c5e0fdc..12e913c 100644
  function ControlButton({
    label,
    icon,
-@@ -41,7 +66,12 @@ function ControlButton({
+@@ -41,7 +70,12 @@ function ControlButton({
    highlighted?: boolean;
  }) {
    return (
@@ -351,7 +473,7 @@ index c5e0fdc..12e913c 100644
        <span
          className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
            danger
-@@ -55,7 +85,7 @@ function ControlButton({
+@@ -55,7 +89,7 @@ function ControlButton({
        >
          {icon}
        </span>
@@ -360,20 +482,34 @@ index c5e0fdc..12e913c 100644
          {label}
        </span>
      </button>
-@@ -72,16 +102,22 @@ function DevicePicker({
+@@ -72,23 +106,43 @@ function DevicePicker({
    audioOnly,
    recording,
    onSwitch,
 +  speakerId,
 +  onSpeaker,
++  micOn,
++  autoGain,
++  micStep,
++  trackRev,
++  onAutoGain,
++  onMicStep,
    onClose,
  }: {
    cameraStream: MediaStream;
    audioOnly: boolean;
    recording: boolean;
-   onSwitch: (kind: "audio" | "video", deviceId: string) => Promise<void>;
+-  onSwitch: (kind: "audio" | "video", deviceId: string) => Promise<void>;
++  onSwitch: (kind: "audio" | "video", deviceId: string) => Promise<unknown>;
 +  speakerId: string;
 +  onSpeaker: (deviceId: string) => void;
++  micOn: boolean;
++  autoGain: boolean;
++  micStep: number;
++  /** Changes when a track was replaced inside the camera stream. */
++  trackRev: number;
++  onAutoGain: (auto: boolean, deviceId: string) => Promise<void>;
++  onMicStep: (step: number) => void;
    onClose: () => void;
  }) {
    const [cameras, setCameras] = useState<DeviceInfo[] | null>(null);
@@ -383,7 +519,16 @@ index c5e0fdc..12e913c 100644
    const [currentCam, setCurrentCam] = useState("");
    const [currentMic, setCurrentMic] = useState("");
    const [switching, setSwitching] = useState<"audio" | "video" | null>(null);
-@@ -96,6 +132,8 @@ function DevicePicker({
+ 
+   const readCurrent = useCallback(() => {
+     setCurrentCam((cameraStream.getVideoTracks()[0]?.getSettings().deviceId as string) ?? "");
+-    setCurrentMic((cameraStream.getAudioTracks()[0]?.getSettings().deviceId as string) ?? "");
++    const mic = cameraStream.getAudioTracks()[0];
++    setCurrentMic((mic && (deviceTrack(mic).getSettings().deviceId as string)) ?? "");
+   }, [cameraStream]);
+ 
+   useEffect(() => {
+@@ -96,6 +150,8 @@ function DevicePicker({
        void listDevices().then((d) => {
          setCameras(d.cameras);
          setMicrophones(d.microphones);
@@ -392,7 +537,7 @@ index c5e0fdc..12e913c 100644
        });
        readCurrent();
      };
-@@ -114,8 +152,20 @@ function DevicePicker({
+@@ -114,8 +170,33 @@ function DevicePicker({
      }
    };
  
@@ -408,16 +553,38 @@ index c5e0fdc..12e913c 100644
 +    }
 +  };
 +
++  const applyAutoGain = async (auto: boolean) => {
++    setSwitching("audio");
++    try {
++      await onAutoGain(auto, currentMic);
++    } finally {
++      setSwitching(null);
++      readCurrent();
++    }
++  };
++
++  // trackRev re-renders us, so this is always the track now being sent.
++  const micTrack = (trackRev >= 0 && cameraStream.getAudioTracks()[0]) || null;
++
    return (
 -    <Modal title="Camera & microphone" onClose={onClose}>
 +    <Modal title="Camera & audio" onClose={onClose}>
        {!audioOnly && (
          <>
            <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Camera</label>
-@@ -140,8 +190,22 @@ function DevicePicker({
+@@ -140,8 +221,31 @@ function DevicePicker({
            ...(microphones ?? []).map((m) => ({ value: m.deviceId, label: m.label })),
          ]}
        />
++      <MicLevel
++        track={micTrack}
++        muted={!micOn}
++        auto={autoGain}
++        step={micStep}
++        busy={switching !== null}
++        onAuto={(auto) => void applyAutoGain(auto)}
++        onStep={onMicStep}
++      />
 +      {canChooseSpeaker && speakers.length > 0 && (
 +        <>
 +          <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Audio output</label>
@@ -438,7 +605,7 @@ index c5e0fdc..12e913c 100644
          {recording
            ? " Your local recording continues seamlessly — a new segment starts on the new device and the takes are stitched in post-production."
            : ""}
-@@ -211,10 +275,35 @@ export function RoomView({
+@@ -211,10 +315,56 @@ export function RoomView({
    onLeave: () => void;
  }) {
    const room = useRoom(config);
@@ -459,6 +626,27 @@ index c5e0fdc..12e913c 100644
    const [prompterOpen, setPrompterOpen] = useState(false);
    const [devicesOpen, setDevicesOpen] = useState(false);
 +  const [speakerId, setSpeakerId] = useState("");
++  // Fetched up front so the copy happens directly inside the click.
++  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
++  const [inviteCopied, setInviteCopied] = useState(false);
++
++  useEffect(() => {
++    if (!config.isHost) return;
++    void api<{ session: { invite_token: string } }>(`/api/sessions/${config.sessionId}`)
++      .then((d) => setInviteUrl(`${location.origin}/join/${d.session.invite_token}`))
++      .catch(() => {});
++  }, [config.isHost, config.sessionId]);
++
++  const copyInvite = () => {
++    if (!inviteUrl) return;
++    // If the clipboard is refused, show the link so it can be copied by hand.
++    const manual = () => void window.prompt("Invite link", inviteUrl);
++    if (!navigator.clipboard) return manual();
++    navigator.clipboard.writeText(inviteUrl).then(() => {
++      setInviteCopied(true);
++      setTimeout(() => setInviteCopied(false), 2000);
++    }, manual);
++  };
 +
 +  // Back to the default output if the chosen one gets unplugged.
 +  useEffect(() => {
@@ -474,7 +662,7 @@ index c5e0fdc..12e913c 100644
    const [elapsedMs, setElapsedMs] = useState(0);
    const [countdownLeft, setCountdownLeft] = useState<number | null>(null);
    const [livePromptOpen, setLivePromptOpen] = useState(false);
-@@ -297,7 +386,7 @@ export function RoomView({
+@@ -297,7 +447,7 @@ export function RoomView({
  
    if (room.replaced) {
      return (
@@ -483,7 +671,7 @@ index c5e0fdc..12e913c 100644
          <h1 className="text-xl font-semibold">Opened somewhere else</h1>
          <p className="max-w-md text-sm text-gray-400">
            This session was opened in another tab or window, which is now the active connection.
-@@ -308,7 +397,7 @@ export function RoomView({
+@@ -308,7 +458,7 @@ export function RoomView({
  
    if (room.declined) {
      return (
@@ -492,7 +680,7 @@ index c5e0fdc..12e913c 100644
          <h1 className="text-xl font-semibold">Entry declined</h1>
          <p className="max-w-md text-sm text-gray-400">The host declined your request to join.</p>
        </div>
-@@ -317,7 +406,7 @@ export function RoomView({
+@@ -317,7 +467,7 @@ export function RoomView({
  
    if (room.waiting) {
      return (
@@ -501,7 +689,7 @@ index c5e0fdc..12e913c 100644
          <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-white" />
          <h1 className="text-xl font-semibold">Waiting for the host to let you in</h1>
          <p className="max-w-md text-sm text-gray-400">
-@@ -329,18 +418,18 @@ export function RoomView({
+@@ -329,18 +479,18 @@ export function RoomView({
    }
  
    return (
@@ -525,7 +713,7 @@ index c5e0fdc..12e913c 100644
            {room.live && (
              <span className="flex items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold tracking-wide text-accent-2">
                <span className="h-2 w-2 animate-pulse rounded-full bg-accent-2" />
-@@ -396,16 +485,29 @@ export function RoomView({
+@@ -396,16 +546,29 @@ export function RoomView({
          ))}
  
        {/* Stage */}
@@ -562,7 +750,7 @@ index c5e0fdc..12e913c 100644
                  {room.screenStream && (
                    <VideoTile stream={room.screenStream} name="Your screen" isSelf muted large />
                  )}
-@@ -414,19 +516,22 @@ export function RoomView({
+@@ -414,19 +577,22 @@ export function RoomView({
                  ))}
                </div>
              )}
@@ -594,7 +782,7 @@ index c5e0fdc..12e913c 100644
                  name={p.name}
                  micOn={p.state.mic}
                  camOn={p.state.cam}
-@@ -437,7 +542,8 @@ export function RoomView({
+@@ -437,7 +603,8 @@ export function RoomView({
              ))}
            </div>
            {room.peers.length === 0 && (
@@ -604,7 +792,7 @@ index c5e0fdc..12e913c 100644
                You're the only one here. Share the invite link to bring in guests.
              </p>
            )}
-@@ -464,13 +570,13 @@ export function RoomView({
+@@ -464,13 +631,13 @@ export function RoomView({
        </div>
  
        {/* Controls */}
@@ -621,7 +809,7 @@ index c5e0fdc..12e913c 100644
                >
                  <span className="h-3 w-3 rounded-[3px] bg-white" />
                  {countdownLeft !== null ? "Cancel" : `Stop · ${formatDuration(elapsedMs)}`}
-@@ -478,14 +584,14 @@ export function RoomView({
+@@ -478,14 +645,14 @@ export function RoomView({
              ) : (
                <button
                  onClick={() => void room.startRecording()}
@@ -638,7 +826,7 @@ index c5e0fdc..12e913c 100644
            <ControlButton
              label={room.micOn ? "Mute" : "Unmute"}
              icon={room.micOn ? <MicIcon /> : <MicOffIcon />}
-@@ -498,6 +604,14 @@ export function RoomView({
+@@ -498,6 +665,14 @@ export function RoomView({
              active={room.camOn}
              onClick={room.toggleCam}
            />
@@ -653,7 +841,22 @@ index c5e0fdc..12e913c 100644
            <ControlButton
              label={room.screenStream ? "Stop share" : "Share"}
              icon={<ScreenIcon />}
-@@ -550,7 +664,7 @@ export function RoomView({
+@@ -510,6 +685,14 @@ export function RoomView({
+             highlighted={devicesOpen}
+             onClick={() => setDevicesOpen((v) => !v)}
+           />
++          {inviteUrl && (
++            <ControlButton
++              label={inviteCopied ? "Copied" : "Invite"}
++              icon={<LinkIcon />}
++              highlighted={inviteCopied}
++              onClick={copyInvite}
++            />
++          )}
+           <ControlButton
+             label="People"
+             icon={<PeopleIcon />}
+@@ -550,7 +733,7 @@ export function RoomView({
                />
              ))}
          </div>
@@ -662,12 +865,18 @@ index c5e0fdc..12e913c 100644
            <ControlButton label="Leave" icon={<LeaveIcon />} danger onClick={leave} />
          </div>
        </footer>
-@@ -562,6 +676,8 @@ export function RoomView({
+@@ -562,6 +745,14 @@ export function RoomView({
            audioOnly={config.preset === "audio"}
            recording={!!room.recording}
            onSwitch={room.switchDevice}
 +          speakerId={speakerId}
 +          onSpeaker={setSpeakerId}
++          micOn={room.micOn}
++          autoGain={room.autoGain}
++          micStep={room.micStep}
++          trackRev={room.deviceRev}
++          onAutoGain={room.changeAutoGain}
++          onMicStep={room.changeMicStep}
            onClose={() => setDevicesOpen(false)}
          />
        )}
@@ -812,11 +1021,44 @@ index 78fec08..97a1dcb 100644
              camOn === false ? "hidden" : ""
            }`}
          />
+diff --git a/web/src/components/icons.tsx b/web/src/components/icons.tsx
+index 500c615..1ba75d3 100644
+--- a/web/src/components/icons.tsx
++++ b/web/src/components/icons.tsx
+@@ -149,3 +149,12 @@ export function UploadIcon(props: SVGProps<SVGSVGElement>) {
+     </svg>
+   );
+ }
++
++export function LinkIcon(props: SVGProps<SVGSVGElement>) {
++  return (
++    <svg {...base(props)}>
++      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
++      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
++    </svg>
++  );
++}
+diff --git a/web/src/components/ui.tsx b/web/src/components/ui.tsx
+index c4cbaa4..f321204 100644
+--- a/web/src/components/ui.tsx
++++ b/web/src/components/ui.tsx
+@@ -100,7 +100,7 @@ export function Modal({
+       <div
+         role="dialog"
+         aria-modal="true"
+-        className="w-full max-w-md rounded-2xl border border-edge bg-panel p-5 shadow-2xl"
++        className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-edge bg-panel p-5 shadow-2xl"
+         onClick={(e) => e.stopPropagation()}
+       >
+         <div className="flex items-center justify-between gap-4">
 diff --git a/web/src/lib/media.ts b/web/src/lib/media.ts
-index 16a7cbf..02114e8 100644
+index 16a7cbf..62079b5 100644
 --- a/web/src/lib/media.ts
 +++ b/web/src/lib/media.ts
-@@ -3,6 +3,15 @@ import type { PeerDevices } from "./rtc/signaling";
+@@ -1,8 +1,18 @@
+ import type { QualityPreset } from "./recorder/recorder";
++import { deviceTrack } from "./micGain";
+ import type { PeerDevices } from "./rtc/signaling";
  
  export type DeviceInfo = { deviceId: string; label: string };
  
@@ -832,7 +1074,27 @@ index 16a7cbf..02114e8 100644
  export async function listDevices(): Promise<{
    cameras: DeviceInfo[];
    microphones: DeviceInfo[];
-@@ -53,7 +62,11 @@ export function buildConstraints(settings: CaptureSettings): MediaStreamConstrai
+@@ -26,8 +36,9 @@ export async function listDevices(): Promise<{
+  * read them fresh whenever the capture changes.
+  */
+ export function selectedDevices(stream: MediaStream): PeerDevices {
++  const mic = stream.getAudioTracks()[0];
+   return {
+-    mic: stream.getAudioTracks()[0]?.label ?? null,
++    mic: mic ? deviceTrack(mic).label : null,
+     cam: stream.getVideoTracks()[0]?.label ?? null,
+   };
+ }
+@@ -45,6 +56,8 @@ export type CaptureSettings = {
+   recordMono: boolean; // mono (1) vs stereo (2) audio capture
+   /** Keep the camera on for the live call but record only the microphone. */
+   recordAudioOnly: boolean;
++  /** Browser automatic gain control; off when the level is set by hand in the room. */
++  autoGain?: boolean;
+ };
+ 
+ export function buildConstraints(settings: CaptureSettings): MediaStreamConstraints {
+@@ -53,7 +66,11 @@ export function buildConstraints(settings: CaptureSettings): MediaStreamConstrai
        ? { width: 3840, height: 2160 }
        : settings.preset === "high"
          ? { width: 1920, height: 1080 }
@@ -845,6 +1107,110 @@ index 16a7cbf..02114e8 100644
    const video: MediaTrackConstraints | boolean =
      settings.preset === "audio"
        ? false
+@@ -67,7 +84,7 @@ export function buildConstraints(settings: CaptureSettings): MediaStreamConstrai
+     ...(settings.microphoneId ? { deviceId: { exact: settings.microphoneId } } : {}),
+     echoCancellation: settings.echoCancellation,
+     noiseSuppression: settings.echoCancellation,
+-    autoGainControl: true,
++    autoGainControl: settings.autoGain ?? true,
+     sampleRate: 48000,
+     channelCount: settings.recordMono ? 1 : 2,
+   };
+diff --git a/web/src/lib/micGain.ts b/web/src/lib/micGain.ts
+new file mode 100644
+index 0000000..ae211dc
+--- /dev/null
++++ b/web/src/lib/micGain.ts
+@@ -0,0 +1,89 @@
++/**
++ * Manual microphone volume. The captured track goes through a GainNode and the
++ * result replaces it inside the camera stream, so the recording (Opus and WAV)
++ * and the live call both get the adjusted level. Moving the gain afterwards
++ * needs no track swap, so the recording is not split.
++ */
++
++/** Manual volume steps: MIC_STEP_NEUTRAL leaves the signal unchanged. */
++export const MIC_STEPS = 15;
++export const MIC_STEP_NEUTRAL = 7;
++const DB_PER_STEP = 2;
++
++type Stage = { raw: MediaStreamTrack; gain: GainNode };
++
++let context: AudioContext | null = null;
++const stages = new WeakMap<MediaStreamTrack, Stage>();
++
++function audioContext(): AudioContext {
++  if (!context || context.state === "closed") context = new AudioContext({ sampleRate: 48000 });
++  if (context.state === "suspended") void context.resume();
++  return context;
++}
++
++const toLinear = (step: number) => Math.pow(10, ((step - MIC_STEP_NEUTRAL) * DB_PER_STEP) / 20);
++
++export function withMicGain(raw: MediaStreamTrack, step: number, mono: boolean): MediaStreamTrack {
++  const ctx = audioContext();
++  const source = ctx.createMediaStreamSource(new MediaStream([raw]));
++  const gain = ctx.createGain();
++  gain.gain.value = toLinear(step);
++  const destination = ctx.createMediaStreamDestination();
++  destination.channelCount = mono ? 1 : 2;
++  destination.channelCountMode = "explicit";
++  source.connect(gain).connect(destination);
++  const out = destination.stream.getAudioTracks()[0];
++  // Every existing "stop the mic" path stops the processed track: release the
++  // real microphone along with it.
++  const stop = out.stop.bind(out);
++  out.stop = () => {
++    raw.stop();
++    source.disconnect();
++    gain.disconnect();
++    stop();
++  };
++  stages.set(out, { raw, gain });
++  return out;
++}
++
++/** The device track behind a track (itself when no gain is applied). */
++export function deviceTrack(track: MediaStreamTrack): MediaStreamTrack {
++  return stages.get(track)?.raw ?? track;
++}
++
++export function setMicGain(track: MediaStreamTrack, step: number): void {
++  const stage = stages.get(track);
++  if (stage) stage.gain.gain.setTargetAtTime(toLinear(step), audioContext().currentTime, 0.02);
++}
++
++/** RMS and peak of a track in dBFS, once per animation frame. */
++export function watchLevelDb(
++  track: MediaStreamTrack,
++  onLevel: (rmsDb: number, peakDb: number) => void
++): () => void {
++  const ctx = audioContext();
++  const source = ctx.createMediaStreamSource(new MediaStream([track]));
++  const analyser = ctx.createAnalyser();
++  analyser.fftSize = 2048;
++  source.connect(analyser);
++  const data = new Float32Array(analyser.fftSize);
++  const toDb = (v: number) => (v > 0 ? 20 * Math.log10(v) : -Infinity);
++  let raf = 0;
++  const tick = () => {
++    analyser.getFloatTimeDomainData(data);
++    let sum = 0;
++    let peak = 0;
++    for (const v of data) {
++      sum += v * v;
++      peak = Math.max(peak, Math.abs(v));
++    }
++    onLevel(toDb(Math.sqrt(sum / data.length)), toDb(peak));
++    raf = requestAnimationFrame(tick);
++  };
++  tick();
++  return () => {
++    cancelAnimationFrame(raf);
++    source.disconnect();
++    analyser.disconnect();
++  };
++}
 diff --git a/web/src/lib/recorder/recorder.ts b/web/src/lib/recorder/recorder.ts
 index a4e4595..c71d9fe 100644
 --- a/web/src/lib/recorder/recorder.ts
@@ -879,6 +1245,113 @@ index 5823052..bf9026d 100644
  
      this.room.on(RoomEvent.TrackSubscribed, (track, pub, participant) =>
        this.handleTrack(track, pub, participant)
+diff --git a/web/src/lib/useRoom.ts b/web/src/lib/useRoom.ts
+index d8d5e0a..21ba898 100644
+--- a/web/src/lib/useRoom.ts
++++ b/web/src/lib/useRoom.ts
+@@ -1,5 +1,6 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import { api, type ParticipantInfo } from "./api";
++import { MIC_STEP_NEUTRAL, setMicGain, withMicGain } from "./micGain";
+ import { buildSwitchConstraints, selectedDevices, type CaptureSettings } from "./media";
+ import { RecordingEngine, recordableStream, type QualityPreset } from "./recorder/recorder";
+ import type { UploadHealth } from "./recorder/upload-manager";
+@@ -49,6 +50,12 @@ export function useRoom(config: RoomConfig) {
+   // this is how consumers (level meters, previews) learn to rebind tracks.
+   const [deviceRev, setDeviceRev] = useState(0);
+ 
++  // Microphone level: automatic by default, or a manual volume step.
++  const [autoGain, setAutoGain] = useState(true);
++  const [micStep, setMicStep] = useState(MIC_STEP_NEUTRAL);
++  const autoGainRef = useRef(true);
++  const micStepRef = useRef(MIC_STEP_NEUTRAL);
++
+   const signalingRef = useRef<Signaling | null>(null);
+   const peerManagerRef = useRef<PeerManager | null>(null);
+   const livekitRef = useRef<LiveKitManager | null>(null);
+@@ -294,15 +301,28 @@ export function useRoom(config: RoomConfig) {
+    * finalized and a new one begins on the new device.
+    */
+   const switchDevice = useCallback(
+-    async (kind: "audio" | "video", deviceId: string) => {
++    async (kind: "audio" | "video", deviceId: string, releaseFirst = false): Promise<boolean> => {
+       const stream = config.cameraStream;
+       const oldTracks = kind === "audio" ? stream.getAudioTracks() : stream.getVideoTracks();
+       try {
++        if (releaseFirst) {
++          // Close the running segment while its tracks are still alive, then
++          // free the device so it can be re-opened with other processing.
++          if (recordingRef.current) {
++            engineRef.current?.stopTracksOfKind("camera");
++            engineRef.current?.stopTracksOfKind("pcm");
++          }
++          for (const t of oldTracks) t.stop();
++        }
++        const auto = autoGainRef.current;
+         const media = await navigator.mediaDevices.getUserMedia(
+-          buildSwitchConstraints(config.settings, kind, deviceId)
++          buildSwitchConstraints({ ...config.settings, autoGain: auto }, kind, deviceId)
+         );
+-        const newTrack =
++        let newTrack =
+           kind === "audio" ? media.getAudioTracks()[0] : media.getVideoTracks()[0];
++        if (newTrack && kind === "audio" && !auto) {
++          newTrack = withMicGain(newTrack, micStepRef.current, config.settings.recordMono);
++        }
+         if (!newTrack) throw new Error("The selected device did not provide a track");
+ 
+         // Carry the current mute/camera-off state onto the new device.
+@@ -337,13 +357,39 @@ export function useRoom(config: RoomConfig) {
+ 
+         for (const t of oldTracks) t.stop();
+         setDeviceRev((v) => v + 1);
++        return true;
+       } catch (err) {
+         setError(err instanceof Error ? err.message : "Could not switch device");
++        return false;
+       }
+     },
+     [config.cameraStream, config.settings, config.recordWav, config.recordMono]
+   );
+ 
++  /** Switching between automatic and manual level re-opens the same microphone:
++   * the old capture is released first, or the browser keeps its processing. */
++  const changeAutoGain = useCallback(
++    async (auto: boolean, deviceId: string) => {
++      const apply = (value: boolean) => {
++        autoGainRef.current = value;
++        setAutoGain(value);
++        return switchDevice("audio", deviceId, true);
++      };
++      // If re-opening fails, go back to the previous mode rather than stay mute.
++      if (!(await apply(auto))) await apply(!auto);
++    },
++    [switchDevice]
++  );
++
++  const changeMicStep = useCallback(
++    (step: number) => {
++      micStepRef.current = step;
++      setMicStep(step);
++      for (const t of config.cameraStream.getAudioTracks()) setMicGain(t, step);
++    },
++    [config.cameraStream]
++  );
++
+   const stopShare = useCallback(() => {
+     engineRef.current?.stopTracksOfKind("screen");
+     const stream = screenStreamRef.current;
+@@ -478,6 +524,10 @@ export function useRoom(config: RoomConfig) {
+     myDevices,
+     toggleMic,
+     toggleCam,
++    autoGain,
++    micStep,
++    changeAutoGain,
++    changeMicStep,
+     switchDevice,
+     deviceRev,
+     screenStream,
 diff --git a/web/src/pages/JoinPage.tsx b/web/src/pages/JoinPage.tsx
 index a02d6f9..1247ba4 100644
 --- a/web/src/pages/JoinPage.tsx
