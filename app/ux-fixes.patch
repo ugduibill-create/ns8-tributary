@@ -657,6 +657,21 @@ index a4e4595..c71d9fe 100644
    standard: 5,
    high: 8,
    ultra: 35, // 4K, device permitting — expect ~7× the upload volume of standard
+diff --git a/web/src/lib/rtc/livekit.ts b/web/src/lib/rtc/livekit.ts
+index 5823052..bf9026d 100644
+--- a/web/src/lib/rtc/livekit.ts
++++ b/web/src/lib/rtc/livekit.ts
+@@ -32,7 +32,9 @@ export class LiveKitManager {
+     this.url = url;
+     this.participantToken = participantToken;
+     this.onMediaChange = onMediaChange;
+-    this.room = new Room({ adaptiveStream: true, dynacast: true });
++    // adaptiveStream needs track.attach() to know the tile size; we feed raw tracks into
++    // our own MediaStreams, so with it on viewers can be left on a low quality layer.
++    this.room = new Room({ adaptiveStream: false, dynacast: true });
+ 
+     this.room.on(RoomEvent.TrackSubscribed, (track, pub, participant) =>
+       this.handleTrack(track, pub, participant)
 diff --git a/web/src/pages/JoinPage.tsx b/web/src/pages/JoinPage.tsx
 index a02d6f9..1247ba4 100644
 --- a/web/src/pages/JoinPage.tsx

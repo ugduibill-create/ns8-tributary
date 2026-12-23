@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.6
+- LiveKit mode: received webcams no longer get stuck on a low quality layer (adaptive stream turned off, since the app never told LiveKit the tile size). Uses more bandwidth; lower "Webcam quality" to save it.
+
 ## 0.4.5
 - Live room: new "Hide me" / "Show me" button to stop seeing your own preview (local only: the camera stays on and is still recorded).
 - The QEMU module test now runs only when started by hand.
