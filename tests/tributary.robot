@@ -45,7 +45,7 @@ Check if tributary can be configured
     Should Be Equal As Integers    ${rc}  0
 
 Check if tributary works as expected
-    ${rc} =    Execute Command    curl -fk --resolve tributary.test:443:127.0.0.1 https://tributary.test/api/health
+    ${rc} =    Execute Command    curl -fkS --retry 30 --retry-delay 5 --retry-all-errors --resolve tributary.test:443:127.0.0.1 https://tributary.test/api/health
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
 
