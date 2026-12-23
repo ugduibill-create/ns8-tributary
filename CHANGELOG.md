@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.8
+- Before joining, new defaults: webcam quality 480p, "I'm wearing headphones" off (echo cancellation and noise suppression on), "Record audio only" on.
+
 ## 0.4.7
 - Settings: two separate switches, for the TURN/ICE servers and for LiveKit. A switched off feature keeps its saved values.
 

@@ -232,9 +232,32 @@ index d1dcc0d..3898d27 100644
          </button>
        </div>
 diff --git a/web/src/components/Lobby.tsx b/web/src/components/Lobby.tsx
-index cce5836..e8b422a 100644
+index cce5836..494b1c5 100644
 --- a/web/src/components/Lobby.tsx
 +++ b/web/src/components/Lobby.tsx
+@@ -26,16 +26,16 @@ export function Lobby({
+   const [microphones, setMicrophones] = useState<DeviceInfo[]>([]);
+   const [cameraId, setCameraId] = useState<string>("");
+   const [microphoneId, setMicrophoneId] = useState<string>("");
+-  const [preset, setPreset] = useState<QualityPreset>("standard");
++  const [preset, setPreset] = useState<QualityPreset>("low");
+   // Bitrate override in Mbps, pre-filled with the preset default; the user
+   // tunes it to trade local-recording quality against disk/upload volume.
+-  const [bitrateInput, setBitrateInput] = useState(String(PRESET_VIDEO_BITRATE_MBPS.standard));
+-  // Headphones on by default: most studio participants wear them, and it keeps
+-  // echo cancellation off (cleaner local capture) until the user opts out.
+-  const [headphones, setHeadphones] = useState(true);
++  const [bitrateInput, setBitrateInput] = useState(String(PRESET_VIDEO_BITRATE_MBPS.low));
++  // Headphones off by default: echo cancellation stays on unless the user says
++  // they wear headphones.
++  const [headphones, setHeadphones] = useState(false);
+   const [recordWav, setRecordWav] = useState(true);
+   const [recordMono, setRecordMono] = useState(true);
+-  const [recordAudioOnly, setRecordAudioOnly] = useState(false);
++  const [recordAudioOnly, setRecordAudioOnly] = useState(true);
+   const [stream, setStream] = useState<MediaStream | null>(null);
+   const [permissionError, setPermissionError] = useState<string | null>(null);
+   const [micLevel, setMicLevel] = useState(0);
 @@ -172,11 +172,13 @@ export function Lobby({
            />
            {showQualityPicker !== false && (
