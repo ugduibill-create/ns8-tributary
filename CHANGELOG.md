@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+- Live room: new "Hide me" / "Show me" button to stop seeing your own preview (local only: the camera stays on and is still recorded).
+- The QEMU module test now runs only when started by hand.
+
 ## 0.4.4
 - Webcam quality: two new choices before joining, 480p and 360p (the selector, formerly "Recording quality", now says "Webcam quality"). Each participant picks their own. In some browsers/cameras the recorded video file can stay at the camera's native resolution, only with a lower bitrate.
 
