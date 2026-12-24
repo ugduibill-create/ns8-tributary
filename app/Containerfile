@@ -5,17 +5,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && npm install -g pnpm@9.15.9
 WORKDIR /app
 RUN git init -q . && git fetch -q --depth 1 "${UPSTREAM_REPO}" "${UPSTREAM_REF}" && git checkout -q FETCH_HEAD
-COPY ns8.patch audio-only.patch ux-fixes.patch /tmp/
-RUN git apply /tmp/ns8.patch /tmp/audio-only.patch /tmp/ux-fixes.patch
+COPY ns8.patch audio-only.patch ux-fixes.patch deps.patch /tmp/
+RUN git apply /tmp/ns8.patch /tmp/audio-only.patch /tmp/ux-fixes.patch /tmp/deps.patch
 COPY licenses.mjs /tmp/
+# After the build, ship only the server's runtime libraries (clean reinstall).
 RUN pnpm install --frozen-lockfile --filter @tributary/server... --filter @tributary/web... \
     && pnpm build \
     && node /tmp/licenses.mjs web/dist/THIRD_PARTY_LICENSES.txt . web server \
+    && find . -name node_modules -prune -exec rm -rf {} + \
     && CI=true pnpm install --frozen-lockfile --prod --filter @tributary/server... && rm -rf .git
 
 FROM docker.io/library/node:22-bookworm-slim
 # DEBIAN_SOURCES.txt lists the exact Debian source packages (GPL and others).
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
+# Debian security updates, and no package managers in the final image.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn* \
+    && apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data \
     && { echo "# source package and version; sources at https://snapshot.debian.org/package/<package>/<version>/"; \
          dpkg-query -W -f='${source:Package} ${source:Version}\n' | sort -u; } > /usr/share/doc/DEBIAN_SOURCES.txt

@@ -9,7 +9,6 @@ This repository builds two images. Both contain work by others, under their own 
 | Tributary, by Bailey Mullens (sergio-fry fork at `0fab9fe`), modified by the patches in `app/` | MIT | https://github.com/sergio-fry/tributary |
 | LiveKit client and server SDK | Apache-2.0 | https://github.com/livekit |
 | Other JavaScript libraries (React, Fastify, hls.js, better-sqlite3, ...) | mostly MIT, ISC, BSD, Apache-2.0 | listed one by one in the file below |
-| Lightning CSS (build tool left in the image, unmodified) | MPL-2.0 | https://github.com/parcel-bundler/lightningcss |
 | Node.js, from the `node:22-bookworm-slim` image | MIT, with bundled components | https://github.com/nodejs/node |
 | FFmpeg, from Debian | GPL / LGPL | https://sources.debian.org/src/ffmpeg/ |
 | DejaVu fonts, from Debian | Bitstream Vera and public domain | https://sources.debian.org/src/fonts-dejavu/ |

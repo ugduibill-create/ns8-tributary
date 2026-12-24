@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.14
+- Security: updated fastify, ws, cross-spawn and brace-expansion; the application image now ships only the server's runtime libraries (no build tools, no npm) and installs the available Debian updates.
+
 ## 0.4.13
 - Licences: THIRD_PARTY_NOTICES.md, and the licence texts of the JavaScript libraries generated into both images; the application image also lists its Debian source packages. No change to how the application works.
 
