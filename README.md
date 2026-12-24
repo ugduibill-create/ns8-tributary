@@ -6,11 +6,11 @@ built from the [sergio-fry fork](https://github.com/sergio-fry/tributary) at `0f
 
 ## Install
 
-    add-module ghcr.io/ugduibill-create/tributary:0.4.12 1
+    add-module ghcr.io/ugduibill-create/tributary:0.4.13 1
 
 Update an existing instance to a new version:
 
-    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.4.12","instances":["tributary1"]}'
+    api-cli run update-module --data '{"module_url":"ghcr.io/ugduibill-create/tributary:0.4.13","instances":["tributary1"]}'
 
 ## Configure
 
@@ -46,3 +46,10 @@ By default guests connect directly to each other (mesh WebRTC). From remote netw
 - **API key** and **API secret**: from the LiveKit project settings
 
 Leave the three fields empty to go back to direct connections. Recording stays local to each browser.
+
+## Licences and sources
+
+This module is GPL-3.0-or-later ([LICENSE](LICENSE)). It packages
+[Tributary](https://github.com/sergio-fry/tributary) (MIT) with the changes in [`app/`](app),
+plus third-party libraries and Debian packages. Components, licences and where to get the
+sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

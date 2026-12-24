@@ -7,13 +7,19 @@ WORKDIR /app
 RUN git init -q . && git fetch -q --depth 1 "${UPSTREAM_REPO}" "${UPSTREAM_REF}" && git checkout -q FETCH_HEAD
 COPY ns8.patch audio-only.patch ux-fixes.patch /tmp/
 RUN git apply /tmp/ns8.patch /tmp/audio-only.patch /tmp/ux-fixes.patch
+COPY licenses.mjs /tmp/
 RUN pnpm install --frozen-lockfile --filter @tributary/server... --filter @tributary/web... \
     && pnpm build \
+    && node /tmp/licenses.mjs web/dist/THIRD_PARTY_LICENSES.txt . web server \
     && CI=true pnpm install --frozen-lockfile --prod --filter @tributary/server... && rm -rf .git
 
 FROM docker.io/library/node:22-bookworm-slim
+# DEBIAN_SOURCES.txt lists the exact Debian source packages (GPL and others).
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
-    && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
+    && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data \
+    && { echo "# source package and version; sources at https://snapshot.debian.org/package/<package>/<version>/"; \
+         dpkg-query -W -f='${source:Package} ${source:Version}\n' | sort -u; } > /usr/share/doc/DEBIAN_SOURCES.txt
+LABEL org.opencontainers.image.source="https://github.com/ugduibill-create/ns8-tributary"
 COPY --from=build /app /app
 ENV NODE_ENV=production PORT=4100 TRIBUTARY_DATA_DIR=/data
 USER node

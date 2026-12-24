@@ -38,13 +38,14 @@ buildah run \
     --workingdir=/usr/src/ui \
     --env="NODE_OPTIONS=--openssl-legacy-provider" \
     nodebuilder-tributary \
-    sh -c "yarn install && yarn build"
+    sh -c "yarn install && yarn build && node ../app/licenses.mjs dist/THIRD_PARTY_LICENSES.txt .. ui"
 
 # Add imageroot directory to the container image
 buildah add "${container}" imageroot /imageroot
 buildah add "${container}" ui/dist /ui
 # Setup the entrypoint, ask to reserve one TCP port with the label and set a rootless container
 buildah config --entrypoint=/ \
+    --label="org.opencontainers.image.source=https://github.com/ugduibill-create/ns8-tributary" \
     --label="org.nethserver.authorizations=traefik@node:routeadm" \
     --label="org.nethserver.tcp-ports-demand=1" \
     --label="org.nethserver.rootfull=0" \

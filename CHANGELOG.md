@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.13
+- Licences: THIRD_PARTY_NOTICES.md, and the licence texts of the JavaScript libraries generated into both images; the application image also lists its Debian source packages. No change to how the application works.
+
 ## 0.4.12
 - Studio page: an "Open session" button on each session shows its recordings and exports without entering the studio.
 
